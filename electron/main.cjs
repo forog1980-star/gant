@@ -10,6 +10,7 @@ function createMainWindow() {
     minWidth: 1024,
     minHeight: 640,
     title: 'گانت‌پروژه — گروه نرم‌افزاری آسان‌ساز',
+    icon: path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     backgroundColor: '#f8fafc',
     show: false,
     webPreferences: {

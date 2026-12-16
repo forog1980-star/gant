@@ -11,6 +11,7 @@
     "package.json"
   ],
   "win": {
+    "icon": "electron/icon.ico",
     "target": [
       {
         "target": "nsis",
@@ -26,6 +27,9 @@
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
     "shortcutName": "GanttProject AsanSaz",
+    "installerIcon": "electron/icon.ico",
+    "uninstallerIcon": "electron/icon.ico",
+    "installerHeaderIcon": "electron/icon.ico",
     "artifactName": "GanttProject-AsanSaz-Setup.exe"
   }
 }

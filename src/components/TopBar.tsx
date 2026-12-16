@@ -57,6 +57,11 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Right side (RTL start): Brand, Project Name, Distinctive Files button, and Primary Add */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src="./app-icon.png"
+            alt="آیکون گانت‌پروژه"
+            className="w-7 h-7 rounded-md border border-slate-200 object-contain bg-white shrink-0 shadow-2xs"
+          />
           <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
             گانت‌پروژه
           </span>

@@ -10,6 +10,12 @@ import { ProjectFilesModal } from './components/modals/ProjectFilesModal';
 import { ProjectSettingsModal } from './components/modals/ProjectSettingsModal';
 import { BaselineModal } from './components/modals/BaselineModal';
 import { AsanSazModal } from './components/modals/AsanSazModal';
+import { UpdatePromptModal } from './components/modals/UpdatePromptModal';
+import {
+  checkForAppUpdates,
+  getAutoUpdateEnabled,
+  UpdateCheckResult,
+} from './engine/updater';
 import { useProjectStore } from './hooks/useProjectStore';
 import { ProjectMode, ViewType } from './types/gantt';
 
@@ -30,6 +36,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [baselinesOpen, setBaselinesOpen] = useState(false);
   const [asanSazOpen, setAsanSazOpen] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const projectMode: ProjectMode = project.mode ?? 'pro';
@@ -39,6 +46,23 @@ export function App() {
       setActiveView('gantt');
     }
   }, [projectMode, activeView]);
+
+  // Automatic silent update check on startup when internet is available
+  useEffect(() => {
+    if (!getAutoUpdateEnabled()) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const result = await checkForAppUpdates();
+      if (!cancelled && result.status === 'update-available') {
+        setAvailableUpdate(result);
+      }
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, []);
 
   const notify = useCallback((message: string, kind: 'info' | 'error' = 'info') => {
     setToast({ message, kind });
@@ -277,6 +301,13 @@ export function App() {
       )}
 
       {asanSazOpen && <AsanSazModal onClose={() => setAsanSazOpen(false)} />}
+
+      {availableUpdate && (
+        <UpdatePromptModal
+          updateInfo={availableUpdate}
+          onClose={() => setAvailableUpdate(null)}
+        />
+      )}
 
       {/* Toast Banner */}
       {toast && (
