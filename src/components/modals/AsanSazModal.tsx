@@ -13,11 +13,12 @@ const ASANSAZ_LOGO_SRC = './assets/aistudio/__________________________1__ff3d8c7
 
 export const AsanSazModal: React.FC<AsanSazModalProps> = ({ onClose, onBackupProject }) => {
   const [tab, setTab] = useState<'about' | 'update'>('about');
+  const [updateDownloading, setUpdateDownloading] = useState(false);
 
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
-      onClick={onClose}
+      onClick={updateDownloading ? undefined : onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -33,9 +34,10 @@ export const AsanSazModal: React.FC<AsanSazModalProps> = ({ onClose, onBackupPro
           </div>
           <button
             type="button"
+            disabled={updateDownloading}
             onClick={onClose}
             aria-label="بستن"
-            className="p-1.5 rounded-md text-teal-100 hover:text-white hover:bg-teal-600/80 cursor-pointer"
+            className="p-1.5 rounded-md text-teal-100 hover:text-white hover:bg-teal-600/80 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <X className="w-4 h-4" />
           </button>
@@ -45,8 +47,9 @@ export const AsanSazModal: React.FC<AsanSazModalProps> = ({ onClose, onBackupPro
         <div className="px-5 border-b border-slate-200 bg-slate-50/80 flex items-center gap-6 shrink-0">
           <button
             type="button"
+            disabled={updateDownloading}
             onClick={() => setTab('about')}
-            className={`py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+            className={`py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
               tab === 'about'
                 ? 'border-teal-700 text-teal-800'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -133,16 +136,21 @@ export const AsanSazModal: React.FC<AsanSazModalProps> = ({ onClose, onBackupPro
           )}
 
           {tab === 'update' && (
-            <UpdateCheckerPanel onBackupProject={onBackupProject} compact />
+            <UpdateCheckerPanel
+              onBackupProject={onBackupProject}
+              onDownloadingChange={setUpdateDownloading}
+              compact
+            />
           )}
 
           <div className="pt-2 border-t border-slate-100 flex justify-end">
             <button
               type="button"
+              disabled={updateDownloading}
               onClick={onClose}
-              className="px-4 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md cursor-pointer"
+              className="px-4 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              بستن
+              {updateDownloading ? 'در حال دریافت...' : 'بستن'}
             </button>
           </div>
         </div>

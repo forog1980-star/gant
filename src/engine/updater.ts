@@ -3,6 +3,7 @@ import type {
   DesktopDownloadPayload,
   DesktopDownloadProgress,
   DesktopDownloadResult,
+  DesktopDownloadState,
 } from '../types/desktop';
 
 const envMeta =
@@ -17,12 +18,15 @@ export const DEFAULT_GITHUB_REPO = (
 
 export const APP_VERSION = (envMeta.VITE_APP_VERSION || '3.4.0').trim();
 
+export const STABLE_DIRECT_DOWNLOAD_URL = `https://github.com/${DEFAULT_GITHUB_REPO}/releases/latest/download/GanttProject-AsanSaz-Setup.exe`;
+
 const REPO_STORAGE_KEY = 'ganttproject_asansaz_github_repo';
 const AUTO_CHECK_STORAGE_KEY = 'ganttproject_asansaz_auto_update';
 const LAST_CHECK_STORAGE_KEY = 'ganttproject_asansaz_last_update_check';
 
 const SEMVER_CORE_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-const SHA256_RE = /\b([a-f0-9]{64})\b/i;
+const LABELED_SHA256_RE = /(?:^|[\s*-])sha-?256\s*[:=]\s*`?([a-f0-9]{64})`?(?:\b|$)/im;
+const CHECKSUM_FILE_RE = /^([a-f0-9]{64})(?:\s+\*?[^\r\n]+)?$/i;
 
 export type UpdateStatus =
   | 'update-available'
@@ -40,7 +44,9 @@ export interface UpdateCheckResult {
   downloadUrl?: string;
   fileName?: string;
   assetSizeBytes?: number;
+  sha256AssetUrl?: string;
   expectedSha256?: string;
+  hasSha256Source?: boolean;
   releaseUrl?: string;
   releaseNotes?: string;
   publishedAt?: string;
@@ -212,13 +218,23 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
-export function extractSha256FromText(text?: string): string | undefined {
+/**
+ * Strictly extracts an explicitly labeled SHA-256 hash from release notes.
+ * Never matches unlabeled random 64-character hex strings in prose.
+ */
+export function extractLabeledSha256FromReleaseBody(body?: string): string | undefined {
+  if (!body || typeof body !== 'string') return undefined;
+  const match = body.match(LABELED_SHA256_RE);
+  return match ? match[1].toLowerCase() : undefined;
+}
+
+/**
+ * Strictly parses a standalone .sha256 checksum file ("<64-hex>  filename.exe" or "<64-hex>").
+ */
+export function extractSha256FromChecksumFile(text?: string): string | undefined {
   if (!text || typeof text !== 'string') return undefined;
-  // Prefer explicit SHA-256 labeled lines if present
-  const labeled = text.match(/sha-?256\s*[:=]\s*`?([a-f0-9]{64})`?/i);
-  if (labeled) return labeled[1].toLowerCase();
-  const plain = text.match(SHA256_RE);
-  return plain ? plain[1].toLowerCase() : undefined;
+  const match = text.trim().match(CHECKSUM_FILE_RE);
+  return match ? match[1].toLowerCase() : undefined;
 }
 
 function selectWindowsExeAsset(assets?: GithubReleaseAsset[]): GithubReleaseAsset | undefined {
@@ -252,33 +268,6 @@ function selectSha256Asset(
   return (
     candidates.find((a) => (a.name || '').toLowerCase() === `${lowerExe}.sha256`) || candidates[0]
   );
-}
-
-async function resolveExpectedSha256(
-  release: GithubReleasePayload,
-  exeName: string,
-  fetchImpl: typeof fetch,
-  signal: AbortSignal
-): Promise<string | undefined> {
-  // 1. Check release body first (zero extra network calls when hash is included in notes)
-  const fromBody = extractSha256FromText(release.body);
-  if (fromBody) return fromBody;
-
-  // 2. Otherwise check for an uploaded .sha256 asset
-  const shaAsset = selectSha256Asset(release.assets, exeName);
-  if (!shaAsset?.browser_download_url) return undefined;
-
-  try {
-    const res = await fetchImpl(shaAsset.browser_download_url, {
-      cache: 'no-store',
-      signal,
-    });
-    if (!res.ok) return undefined;
-    const text = await res.text();
-    return extractSha256FromText(text);
-  } catch {
-    return undefined;
-  }
 }
 
 async function performUpdateCheck(options: CheckUpdateOptions): Promise<UpdateCheckResult> {
@@ -417,21 +406,21 @@ async function performUpdateCheck(options: CheckUpdateOptions): Promise<UpdateCh
       };
     }
 
-    const expectedSha256 = await resolveExpectedSha256(
-      best.release,
-      exeAsset.name || 'GanttProject-AsanSaz-Setup.exe',
-      fetchImpl,
-      controller.signal
-    );
+    const exeFileName = exeAsset.name || 'GanttProject-AsanSaz-Setup.exe';
+    const shaAsset = selectSha256Asset(best.release.assets, exeFileName);
+    const sha256AssetUrl = shaAsset?.browser_download_url;
+    const expectedSha256 = extractLabeledSha256FromReleaseBody(best.release.body);
 
     return {
       status: 'update-available',
       currentVersion,
       latestVersion: best.version,
       downloadUrl: exeAsset.browser_download_url,
-      fileName: exeAsset.name || 'GanttProject-AsanSaz-Setup.exe',
+      fileName: exeFileName,
       assetSizeBytes: typeof exeAsset.size === 'number' ? exeAsset.size : undefined,
+      sha256AssetUrl,
       expectedSha256,
+      hasSha256Source: Boolean(sha256AssetUrl || expectedSha256),
       releaseUrl,
       releaseNotes: (best.release.body || '').trim(),
       publishedAt: best.release.published_at,
@@ -483,6 +472,24 @@ export function checkForAppUpdates(
   return promise;
 }
 
+export async function getDesktopDownloadState(): Promise<DesktopDownloadState | null> {
+  const bridge = typeof window !== 'undefined' ? window.desktopEnv?.updater : undefined;
+  if (!bridge?.getDownloadState) return null;
+  try {
+    return await bridge.getDownloadState();
+  } catch {
+    return null;
+  }
+}
+
+export function subscribeDesktopDownloadState(
+  listener: (state: DesktopDownloadState) => void
+): () => void {
+  const bridge = typeof window !== 'undefined' ? window.desktopEnv?.updater : undefined;
+  if (!bridge?.onDownloadState) return () => {};
+  return bridge.onDownloadState(listener);
+}
+
 export async function downloadUpdateInDesktop(
   payload: DesktopDownloadPayload,
   onProgress?: (progress: DesktopDownloadProgress) => void
@@ -491,7 +498,18 @@ export async function downloadUpdateInDesktop(
   if (!bridge) {
     return {
       ok: false,
+      sha256Verified: false,
       error: 'دانلود مستقیم درون‌برنامه‌ای فقط در نسخه نصبی دسکتاپ ویندوز در دسترس است.',
+    };
+  }
+
+  // Client-side Fail-Closed guard mirroring Main Process policy
+  if (!payload.sha256AssetUrl && !payload.expectedSha256) {
+    return {
+      ok: false,
+      sha256Verified: false,
+      error:
+        'فایل یا کد اصالت‌سنجی SHA-256 برای این انتشار ثبت نشده است؛ دریافت درون‌برنامه‌ای به دلایل امنیتی مسدود شد.',
     };
   }
 
@@ -501,6 +519,7 @@ export async function downloadUpdateInDesktop(
   } catch {
     return {
       ok: false,
+      sha256Verified: false,
       error: 'خطا در ارتباط با بخش دانلود دسکتاپ. لطفاً دوباره تلاش کنید.',
     };
   } finally {

@@ -30,19 +30,22 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Read package version
+      - name: Read package version and classify release channel
         id: pkg
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $pkg = Get-Content -Path "package.json" -Raw -Encoding UTF8 | ConvertFrom-Json
           $version = "$($pkg.version)".Trim()
-          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+          if ($version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$') {
             Write-Error "Invalid SemVer version in package.json: $version"
             exit 1
           }
+          $isPrerelease = if ($Matches[4]) { "true" } else { "false" }
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
           "tag=v$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
-          Write-Host "Resolved release version: $version (tag: v$version)"
+          "is_prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          Write-Host "Resolved version: $version | tag: v$version | prerelease: $isPrerelease"
 
       - name: Build Windows Setup EXE
         env:
@@ -51,51 +54,109 @@ jobs:
           VITE_GITHUB_REPO: ${{ github.repository }}
         run: npm run build:win -- --publish never
 
-      - name: Verify Setup EXE and generate SHA-256 checksum
+      - name: Verify Setup EXE and generate validated SHA-256 checksum
         id: checksum
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $exePath = "release/GanttProject-AsanSaz-Setup.exe"
           if (!(Test-Path $exePath)) {
             Write-Error "Setup EXE was not generated!"
             exit 1
           }
-          $item = Get-Item $exePath
-          if ($item.Length -le 0) {
+          $exeItem = Get-Item $exePath
+          if ($exeItem.Length -le 0) {
             Write-Error "Setup EXE is empty!"
             exit 1
           }
-          $hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
-          $shaFile = "release/GanttProject-AsanSaz-Setup.exe.sha256"
-          "$hash  GanttProject-AsanSaz-Setup.exe" | Set-Content -Path $shaFile -Encoding ASCII -NoNewline
-          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
-          Write-Host "Setup EXE size: $($item.Length) bytes | SHA-256: $hash"
 
-      - name: Publish Setup EXE to GitHub Releases
+          $hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -notmatch '^[a-f0-9]{64}$') {
+            Write-Error "Computed SHA-256 digest is invalid: $hash"
+            exit 1
+          }
+
+          $shaFile = "release/GanttProject-AsanSaz-Setup.exe.sha256"
+          $expectedLine = "$hash  GanttProject-AsanSaz-Setup.exe"
+          Set-Content -Path $shaFile -Value $expectedLine -Encoding ASCII -NoNewline
+
+          if (!(Test-Path $shaFile)) {
+            Write-Error "SHA-256 checksum file was not created!"
+            exit 1
+          }
+          $shaItem = Get-Item $shaFile
+          $writtenContent = (Get-Content -Path $shaFile -Raw -Encoding ASCII).Trim()
+          if ($writtenContent -ne $expectedLine) {
+            Write-Error "SHA-256 checksum file content mismatch after write!"
+            exit 1
+          }
+
+          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "exe_size=$($exeItem.Length)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "sha_size=$($shaItem.Length)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          Write-Host "Verified EXE ($($exeItem.Length) B) and SHA-256 file ($($shaItem.Length) B): $hash"
+
+      - name: Publish Setup EXE and SHA-256 safely to GitHub Releases
+        id: publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.pkg.outputs.tag }}
           APP_VERSION: ${{ steps.pkg.outputs.version }}
+          IS_PRERELEASE: ${{ steps.pkg.outputs.is_prerelease }}
           EXE_SHA256: ${{ steps.checksum.outputs.sha256 }}
+          EXE_SIZE: ${{ steps.checksum.outputs.exe_size }}
+          SHA_SIZE: ${{ steps.checksum.outputs.sha_size }}
         run: |
           $ErrorActionPreference = "Continue"
           $tag = $env:RELEASE_TAG
           $version = $env:APP_VERSION
+          $isPrerelease = ($env:IS_PRERELEASE -eq "true")
           $sha256 = $env:EXE_SHA256
+          $expectedExeSize = [int64]$env:EXE_SIZE
+          $expectedShaSize = [int64]$env:SHA_SIZE
+
+          if ($sha256 -notmatch '^[a-f0-9]{64}$') {
+            throw "Invalid SHA-256 output; aborting release publication."
+          }
+
+          $title = if ($isPrerelease) {
+            "GanttProject AsanSaz $tag (Pre-release)"
+          } else {
+            "GanttProject AsanSaz $tag"
+          }
+
           $notes = @(
             "نسخه $version نرم‌افزار آفلاین گانت‌پروژه — گروه نرم‌افزاری آسان‌ساز",
             "",
             "- فایل نصب ویندوز: GanttProject-AsanSaz-Setup.exe",
+            "- فایل اصالت‌سنجی: GanttProject-AsanSaz-Setup.exe.sha256",
             "- حفظ کامل پروژه‌ها و تنظیمات کاربران هنگام ارتقا",
             "- SHA-256: $sha256"
           ) -join "`n"
 
-          gh release view $tag 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --draft `
-              --title "GanttProject AsanSaz $tag" `
-              --notes $notes
+          # Guard: never overwrite or mutate an already-published release
+          $existingJson = gh release view $tag --json isDraft,isPrerelease,tagName 2>$null
+          if ($LASTEXITCODE -eq 0 -and $existingJson) {
+            $existing = $existingJson | ConvertFrom-Json
+            if (-not $existing.isDraft) {
+              Write-Host "Release $tag is already published (isDraft=false). Leaving existing release untouched."
+              Write-Host "To publish a new release, bump version in package.json."
+              "published_stable=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+              exit 0
+            }
+            Write-Host "Resuming existing draft release $tag..."
+          } else {
+            $createArgs = @(
+              "release", "create", $tag,
+              "--draft",
+              "--title", $title,
+              "--notes", $notes
+            )
+            if ($isPrerelease) {
+              $createArgs += "--prerelease"
+            }
+            & gh @createArgs
             if ($LASTEXITCODE -ne 0) {
               throw "Failed to create draft release $tag."
             }
@@ -103,28 +164,59 @@ jobs:
 
           $releaseReady = $false
           for ($attempt = 0; $attempt -lt 10; $attempt++) {
-            gh release view $tag 2>$null
-            if ($LASTEXITCODE -eq 0) {
-              $releaseReady = $true
-              break
+            $checkJson = gh release view $tag --json isDraft 2>$null
+            if ($LASTEXITCODE -eq 0 -and $checkJson) {
+              $checkObj = $checkJson | ConvertFrom-Json
+              if ($checkObj.isDraft) {
+                $releaseReady = $true
+                break
+              }
             }
             Start-Sleep -Seconds 2
           }
           if (-not $releaseReady) {
-            throw "Release $tag did not become available."
+            throw "Draft release $tag did not become available."
           }
 
+          # Upload both EXE and SHA-256 assets while release is strictly in draft state
           gh release upload $tag "release/GanttProject-AsanSaz-Setup.exe" "release/GanttProject-AsanSaz-Setup.exe.sha256" --clobber
           if ($LASTEXITCODE -ne 0) {
-            throw "Failed to upload the Windows installer or SHA-256 checksum."
+            throw "Failed to upload EXE or SHA-256 asset. Release $tag remains in draft state."
           }
 
-          gh release edit $tag --draft=false --prerelease=false --latest --title "GanttProject AsanSaz $tag" --notes $notes
-          if ($LASTEXITCODE -ne 0) {
-            throw "Failed to publish release $tag."
+          # Verify both uploaded assets exist remotely with exact expected sizes before publishing
+          $verifiedJson = gh release view $tag --json isDraft,assets 2>$null
+          if ($LASTEXITCODE -ne 0 -or -not $verifiedJson) {
+            throw "Failed to verify uploaded assets on draft release $tag."
+          }
+          $verified = $verifiedJson | ConvertFrom-Json
+          $remoteExe = $verified.assets | Where-Object { $_.name -eq "GanttProject-AsanSaz-Setup.exe" } | Select-Object -First 1
+          $remoteSha = $verified.assets | Where-Object { $_.name -eq "GanttProject-AsanSaz-Setup.exe.sha256" } | Select-Object -First 1
+
+          if (-not $remoteExe -or [int64]$remoteExe.size -ne $expectedExeSize) {
+            throw "Remote EXE asset verification failed (expected size $expectedExeSize). Release $tag remains in draft state."
+          }
+          if (-not $remoteSha -or [int64]$remoteSha.size -ne $expectedShaSize -or [int64]$remoteSha.size -lt 64) {
+            throw "Remote SHA-256 asset verification failed (expected size $expectedShaSize). Release $tag remains in draft state."
+          }
+
+          # Publish strictly according to channel: pre-releases NEVER become latest
+          if ($isPrerelease) {
+            gh release edit $tag --draft=false --prerelease=true --latest=false --title $title --notes $notes
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to publish pre-release $tag."
+            }
+            "published_stable=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          } else {
+            gh release edit $tag --draft=false --prerelease=false --latest --title $title --notes $notes
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to publish stable release $tag."
+            }
+            "published_stable=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
           }
 
       - name: Update direct EXE download link in README.md
+        if: steps.publish.outputs.published_stable == 'true'
         shell: pwsh
         run: |
           $repo = "${{ github.repository }}"

@@ -56,6 +56,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
 }) => {
   const isSimple = projectMode === 'simple';
   const [tab, setTab] = useState<'info' | 'calendar' | 'roles' | 'columns' | 'update'>('info');
+  const [updateDownloading, setUpdateDownloading] = useState(false);
 
   // Resizable modal dimensions & maximize toggle
   const [isMaximized, setIsMaximized] = useState(false);
@@ -254,7 +255,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
-      onClick={onClose}
+      onClick={updateDownloading ? undefined : onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -291,9 +292,11 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
             </button>
             <button
               type="button"
+              disabled={updateDownloading}
               onClick={onClose}
+              title={updateDownloading ? 'تا پایان دریافت به‌روزرسانی امکان بستن پنجره نیست' : 'بستن'}
               aria-label="بستن"
-              className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 cursor-pointer"
+              className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <X className="w-4 h-4" />
             </button>
@@ -305,8 +308,9 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
             <button
               key={t.id}
               type="button"
+              disabled={updateDownloading && t.id !== 'update'}
               onClick={() => setTab(t.id)}
-              className={`py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+              className={`py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                 tab === t.id
                   ? 'border-teal-700 text-teal-800 font-semibold'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -792,24 +796,41 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
             )}
 
             {tab === 'update' && (
-              <UpdateCheckerPanel onBackupProject={onBackupProject} />
+              <UpdateCheckerPanel
+                onBackupProject={onBackupProject}
+                onDownloadingChange={setUpdateDownloading}
+              />
             )}
           </div>
 
           <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/70 flex items-center justify-end gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer"
-            >
-              انصراف
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-md cursor-pointer"
-            >
-              اعمال تنظیمات
-            </button>
+            {tab === 'update' ? (
+              <button
+                type="button"
+                disabled={updateDownloading}
+                onClick={onClose}
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {updateDownloading ? 'در حال دریافت به‌روزرسانی...' : 'بستن'}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={updateDownloading}
+                  onClick={onClose}
+                  className="px-4 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-md cursor-pointer"
+                >
+                  اعمال تنظیمات
+                </button>
+              </>
+            )}
           </div>
         </form>
 

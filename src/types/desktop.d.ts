@@ -7,6 +7,8 @@ export interface DesktopDownloadProgress {
 export interface DesktopDownloadPayload {
   url: string;
   fileName?: string;
+  version?: string;
+  sha256AssetUrl?: string;
   expectedSha256?: string;
 }
 
@@ -20,16 +22,25 @@ export interface DesktopDownloadResult {
   error?: string;
 }
 
+export interface DesktopDownloadState {
+  inProgress: boolean;
+  version: string | null;
+  progress: DesktopDownloadProgress | null;
+  lastResult: DesktopDownloadResult | null;
+}
+
 export interface DesktopActionResult {
   ok: boolean;
   error?: string;
 }
 
 export interface DesktopUpdaterBridge {
+  getDownloadState: () => Promise<DesktopDownloadState>;
   downloadInstaller: (payload: DesktopDownloadPayload) => Promise<DesktopDownloadResult>;
   openInstaller: (filePath: string) => Promise<DesktopActionResult>;
   showInstallerInFolder: (filePath: string) => Promise<DesktopActionResult>;
   onDownloadProgress: (listener: (progress: DesktopDownloadProgress) => void) => () => void;
+  onDownloadState: (listener: (state: DesktopDownloadState) => void) => () => void;
 }
 
 export interface DesktopEnv {

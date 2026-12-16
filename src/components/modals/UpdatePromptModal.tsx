@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -7,6 +7,7 @@ import {
   HardDriveDownload,
   Play,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -14,10 +15,12 @@ import { formatJalaliNumeric, toPersianDigits } from '../../engine/jalali';
 import {
   downloadUpdateInDesktop,
   formatBytesCompact,
+  getDesktopDownloadState,
   isDesktopUpdaterAvailable,
   isSafeHttpsUrl,
   openDownloadedInstaller,
   showDownloadedInstallerInFolder,
+  subscribeDesktopDownloadState,
   UpdateCheckResult,
 } from '../../engine/updater';
 import type { DesktopDownloadProgress, DesktopDownloadResult } from '../../types/desktop';
@@ -41,6 +44,28 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
   const [actionError, setActionError] = useState<string | null>(null);
   const [backupSaved, setBackupSaved] = useState(false);
 
+  // Sync with Electron Main Process download state to avoid UI conflicts across modals
+  useEffect(() => {
+    if (!desktopMode) return;
+    let active = true;
+    getDesktopDownloadState().then((st) => {
+      if (!active || !st) return;
+      setDownloading(st.inProgress);
+      if (st.progress) setProgress(st.progress);
+      if (st.lastResult) setDownloadResult(st.lastResult);
+    });
+    const unsubscribe = subscribeDesktopDownloadState((st) => {
+      if (!active) return;
+      setDownloading(st.inProgress);
+      if (st.progress) setProgress(st.progress);
+      if (st.lastResult) setDownloadResult(st.lastResult);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [desktopMode]);
+
   const publishedDate =
     updateInfo.publishedAt && updateInfo.publishedAt.length >= 10
       ? formatJalaliNumeric(updateInfo.publishedAt.slice(0, 10))
@@ -52,9 +77,12 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
   const safeReleaseHref = isSafeHttpsUrl(updateInfo.releaseUrl)
     ? updateInfo.releaseUrl
     : undefined;
+  const verifiedDownloadReady = Boolean(
+    downloadResult?.ok && downloadResult.sha256Verified === true && downloadResult.filePath
+  );
 
   const handleDesktopDownload = async () => {
-    if (!updateInfo.downloadUrl || downloading) return;
+    if (!updateInfo.downloadUrl || !updateInfo.hasSha256Source || downloading) return;
     setDownloading(true);
     setActionError(null);
     setDownloadResult(null);
@@ -68,6 +96,8 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
         {
           url: updateInfo.downloadUrl,
           fileName: updateInfo.fileName,
+          version: updateInfo.latestVersion,
+          sha256AssetUrl: updateInfo.sha256AssetUrl,
           expectedSha256: updateInfo.expectedSha256,
         },
         (p) => setProgress(p)
@@ -79,7 +109,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
   };
 
   const handleRunInstaller = async () => {
-    if (!downloadResult?.filePath) return;
+    if (!verifiedDownloadReady || !downloadResult?.filePath) return;
     setActionError(null);
     const res = await openDownloadedInstaller(downloadResult.filePath);
     if (!res.ok) {
@@ -88,7 +118,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
   };
 
   const handleShowFolder = async () => {
-    if (!downloadResult?.filePath) return;
+    if (!verifiedDownloadReady || !downloadResult?.filePath) return;
     setActionError(null);
     const res = await showDownloadedInstallerInFolder(downloadResult.filePath);
     if (!res.ok) {
@@ -115,7 +145,7 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
             disabled={downloading}
             onClick={onClose}
             aria-label="بستن"
-            className="p-1 rounded-md text-teal-100 hover:text-white hover:bg-teal-600/80 cursor-pointer disabled:opacity-50"
+            className="p-1 rounded-md text-teal-100 hover:text-white hover:bg-teal-600/80 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <X className="w-4 h-4" />
           </button>
@@ -145,7 +175,9 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 px-0.5">
               {publishedDate && <span>تاریخ انتشار: {publishedDate}</span>}
               {updateInfo.assetSizeBytes ? (
-                <span>حجم فایل: {toPersianDigits(formatBytesCompact(updateInfo.assetSizeBytes))}</span>
+                <span>
+                  حجم فایل: {toPersianDigits(formatBytesCompact(updateInfo.assetSizeBytes))}
+                </span>
               ) : null}
             </div>
           )}
@@ -182,6 +214,17 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
             )}
           </div>
 
+          {/* Desktop Fail-Closed warning if release lacks SHA-256 */}
+          {desktopMode && !updateInfo.hasSha256Source && (
+            <div className="p-2.5 rounded-md border border-rose-300 bg-rose-50 text-rose-900 text-[11px] flex items-start gap-1.5 leading-relaxed">
+              <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
+              <span>
+                فایل یا کد اصالت‌سنجی SHA-256 برای این انتشار ثبت نشده است؛ دریافت و اجرای
+                درون‌برنامه‌ای به دلایل امنیتی غیرفعال است.
+              </span>
+            </div>
+          )}
+
           {/* Desktop progress & post-download explicit user confirmation */}
           {desktopMode && downloading && progress && (
             <div className="space-y-1.5 text-[11px] text-slate-700">
@@ -209,30 +252,26 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
           )}
 
           {desktopMode && downloadResult && !downloadResult.ok && (
-            <div className="p-2.5 rounded-md border border-rose-200 bg-rose-50 text-rose-900 text-xs">
+            <div className="p-2.5 rounded-md border border-rose-200 bg-rose-50 text-rose-900 text-xs leading-relaxed">
               {downloadResult.error}
             </div>
           )}
 
-          {desktopMode && downloadResult?.ok && downloadResult.filePath && (
+          {desktopMode && verifiedDownloadReady && downloadResult?.filePath && (
             <div className="p-3 rounded-md border border-emerald-300 bg-emerald-50 text-emerald-950 space-y-2 text-xs">
               <div className="flex items-center gap-1.5 font-semibold">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                فایل نصب دریافت شد و آماده اجرای دستی توسط شماست.
+                فایل نصب دریافت و با SHA-256 تأیید شد.
               </div>
               <div className="text-[11px] text-slate-700 break-all" dir="ltr">
                 {downloadResult.filePath}
               </div>
-              <div className="text-[11px]">
-                {downloadResult.sha256Verified ? (
-                  <span className="text-emerald-800 font-medium">
-                    اصالت فایل با کد SHA-256 تأیید شد.
-                  </span>
-                ) : (
-                  <span className="text-amber-900">
-                    دریافت کامل انجام شد (کد SHA-256 در انتشار ثبت نشده بود).
-                  </span>
-                )}
+              <div className="text-[11px] text-emerald-800 font-medium">
+                اصالت فایل با کد SHA-256 انتشار رسمی گیت‌هاب تأیید شد.
+              </div>
+              <div className="text-[11px] text-slate-600 leading-relaxed">
+                نکته: پس از باز شدن پنجره نصب ویندوز، نرم‌افزار گانت‌پروژه را ببندید تا ارتقا بدون
+                خطای قفل فایل انجام شود.
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
@@ -281,13 +320,14 @@ export const UpdatePromptModal: React.FC<UpdatePromptModalProps> = ({
                 type="button"
                 disabled={downloading}
                 onClick={onClose}
-                className="px-4 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                className="px-4 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {downloadResult?.ok ? 'بستن' : 'فعلاً نه'}
+                {verifiedDownloadReady ? 'بستن' : 'فعلاً نه'}
               </button>
 
               {desktopMode ? (
-                !downloadResult?.ok && (
+                !verifiedDownloadReady &&
+                updateInfo.hasSha256Source && (
                   <button
                     type="button"
                     disabled={downloading}
