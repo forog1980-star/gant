@@ -29,7 +29,7 @@ jobs:
       - name: Build Windows Setup EXE
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npm run build:win
+        run: npm run build:win -- --publish never
 
       - name: Verify Setup EXE exists
         shell: pwsh
@@ -62,7 +62,7 @@ jobs:
           $repo = "${{ github.repository }}"
           $directUrl = "https://github.com/$repo/releases/latest/download/GanttProject-AsanSaz-Setup.exe"
           $content = Get-Content -Path "README.md" -Raw -Encoding UTF8
-          $pattern = '<!-- EXE_LINK_START -->[\s\S]*?<!-- EXE_LINK_END -->'
+          $pattern = '<!-- EXE_LINK_START -->[\\s\\S]*?<!-- EXE_LINK_END -->'
           $replacement = "<!-- EXE_LINK_START -->`n### [⬇️ دانلود مستقیم فایل نصبی ویندوز (GanttProject-AsanSaz-Setup.exe)]($directUrl)`n<!-- EXE_LINK_END -->"
           $updated = [regex]::Replace($content, $pattern, $replacement)
           if ($updated -ne $content) {
