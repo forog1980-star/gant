@@ -120,30 +120,30 @@ export const GanttToolbar: React.FC<GanttToolbarProps> = ({
   const activeBaseline = baselines.find((b) => b.id === activeBaselineId);
 
   return (
-    <div className="bg-slate-50 border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
-      {/* Start: Task editing & hierarchy actions */}
-      <div className="flex items-center gap-1 flex-wrap">
+    <div className="flex flex-col shrink-0">
+      {/* Strip 1: Task creation, hierarchy, linking & properties (soft pale turquoise) */}
+      <div className="bg-teal-50/75 border-b border-teal-200/80 px-4 py-1.5 flex flex-wrap items-center gap-1">
         <button
           type="button"
           onClick={onAddTask}
-          className="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-md hover:bg-slate-100 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-teal-200/90 rounded-md hover:bg-teal-100/60 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="افزودن فعالیت (Insert)"
         >
-          <Plus className="w-3.5 h-3.5 text-slate-600" />
-          فعالیت
+          <Plus className="w-3.5 h-3.5 text-teal-700" />
+          فعالیت جدید
         </button>
 
         <button
           type="button"
           onClick={onAddMilestone}
-          className="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-md hover:bg-slate-100 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-teal-200/90 rounded-md hover:bg-teal-100/60 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           title="افزودن نقطه عطف"
         >
-          <Diamond className="w-3.5 h-3.5 text-slate-600" />
+          <Diamond className="w-3.5 h-3.5 text-teal-700" />
           نقطه عطف
         </button>
 
-        <div className="h-5 w-px bg-slate-200 mx-1" aria-hidden="true" />
+        <div className="h-5 w-px bg-teal-200/90 mx-1" aria-hidden="true" />
 
         <button
           type="button"
@@ -151,7 +151,7 @@ export const GanttToolbar: React.FC<GanttToolbarProps> = ({
           disabled={!canIndent}
           title="تورفتگی (تبدیل به زیرفعالیت)"
           aria-label="تورفتگی فعالیت"
-          className="p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
+          className="p-1.5 rounded-md text-slate-700 hover:text-slate-900 hover:bg-teal-100/80 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
         >
           <Indent className="w-4 h-4" />
         </button>
@@ -161,7 +161,7 @@ export const GanttToolbar: React.FC<GanttToolbarProps> = ({
           disabled={!canOutdent}
           title="بیرون‌آمدگی (ارتقای سطح)"
           aria-label="بیرون‌آمدگی فعالیت"
-          className="p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
+          className="p-1.5 rounded-md text-slate-700 hover:text-slate-900 hover:bg-teal-100/80 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
         >
           <Outdent className="w-4 h-4" />
         </button>
@@ -171,7 +171,7 @@ export const GanttToolbar: React.FC<GanttToolbarProps> = ({
           disabled={!canMoveUp}
           title="انتقال به بالا"
           aria-label="انتقال فعالیت به بالا"
-          className="p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
+          className="p-1.5 rounded-md text-slate-700 hover:text-slate-900 hover:bg-teal-100/80 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
         >
           <ArrowUp className="w-4 h-4" />
         </button>
@@ -181,19 +181,19 @@ export const GanttToolbar: React.FC<GanttToolbarProps> = ({
           disabled={!canMoveDown}
           title="انتقال به پایین"
           aria-label="انتقال فعالیت به پایین"
-          className="p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
+          className="p-1.5 rounded-md text-slate-700 hover:text-slate-900 hover:bg-teal-100/80 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
         >
           <ArrowDown className="w-4 h-4" />
         </button>
 
-        <div className="h-5 w-px bg-slate-200 mx-1" aria-hidden="true" />
+        <div className="h-5 w-px bg-teal-200/90 mx-1" aria-hidden="true" />
 
         <button
           type="button"
           onClick={onLinkSelected}
           disabled={selectedIds.length < 2}
           title="ایجاد پیوند بین فعالیت‌های انتخاب‌شده (پایان به شروع)"
-          className="px-2 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-200/70 disabled:opacity-35 disabled:pointer-events-none rounded-md inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="px-2 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-teal-100/80 disabled:opacity-35 disabled:pointer-events-none rounded-md inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           <Link2 className="w-3.5 h-3.5" />
           پیوند
@@ -203,20 +203,20 @@ export const GanttToolbar: React.FC<GanttToolbarProps> = ({
           onClick={onUnlinkSelected}
           disabled={!hasSelection}
           title="حذف پیوند فعالیت‌های انتخاب‌شده"
-          className="px-2 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-200/70 disabled:opacity-35 disabled:pointer-events-none rounded-md inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="px-2 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-teal-100/80 disabled:opacity-35 disabled:pointer-events-none rounded-md inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           <Unlink className="w-3.5 h-3.5" />
           حذف پیوند
         </button>
 
-        <div className="h-5 w-px bg-slate-200 mx-1" aria-hidden="true" />
+        <div className="h-5 w-px bg-teal-200/90 mx-1" aria-hidden="true" />
 
         <button
           type="button"
           onClick={onEditSelected}
           disabled={selectedIds.length !== 1}
           title="مشخصات فعالیت"
-          className="px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-200/70 disabled:opacity-35 disabled:pointer-events-none rounded-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-teal-100/80 disabled:opacity-35 disabled:pointer-events-none rounded-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
           مشخصات
@@ -228,21 +228,22 @@ export const GanttToolbar: React.FC<GanttToolbarProps> = ({
           disabled={!hasSelection}
           title="حذف فعالیت‌های انتخاب‌شده (Delete)"
           aria-label="حذف فعالیت‌های انتخاب‌شده"
-          className="p-1.5 rounded-md text-slate-600 hover:text-red-700 hover:bg-red-50 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
+          className="p-1.5 rounded-md text-slate-700 hover:text-red-700 hover:bg-red-50 disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition-colors"
         >
           <Trash2 className="w-4 h-4" />
         </button>
       </div>
 
-      {/* End: Search, Filter, Critical Path, Baselines, Columns, Zoom */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {/* Live Search */}
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
+      {/* Strip 2: Search, Filter, Critical Path, Baselines, Columns, Zoom (complementary soft cyan-sky) */}
+      <div className="bg-cyan-100/55 border-b border-cyan-200/90 px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Live Search */}
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
             placeholder="جستجوی فعالیت..."
             aria-label="جستجوی فعالیت‌ها"
             className="w-40 pr-8 pl-7 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400"
@@ -390,52 +391,55 @@ export const GanttToolbar: React.FC<GanttToolbarProps> = ({
             </div>
           )}
         </div>
-
-        {/* Zoom Controls & Today */}
-        <div className="flex items-center bg-white border border-slate-200 rounded-md overflow-hidden shrink-0">
-          <button
-            type="button"
-            onClick={() => onZoomChange(zoomLevel + 1)}
-            disabled={zoomLevel >= ZOOM_LEVELS.length - 1}
-            title="کوچک‌نمایی"
-            aria-label="کوچک‌نمایی"
-            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
-          >
-            <ZoomOut className="w-3.5 h-3.5" />
-          </button>
-          <select
-            value={zoomLevel}
-            onChange={(e) => onZoomChange(Number(e.target.value))}
-            aria-label="مقیاس محور زمان"
-            className="px-2 py-1 text-xs font-medium text-slate-700 bg-transparent border-x border-slate-200 focus:outline-none cursor-pointer"
-          >
-            {ZOOM_LEVELS.map((z) => (
-              <option key={z.level} value={z.level}>
-                {z.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => onZoomChange(zoomLevel - 1)}
-            disabled={zoomLevel <= 0}
-            title="بزرگ‌نمایی"
-            aria-label="بزرگ‌نمایی"
-            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onScrollToToday}
-          title="پرش به تاریخ امروز"
-          className="px-2.5 py-1 text-xs font-medium bg-white border border-slate-200 rounded-md text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-        >
-          <CalendarClock className="w-3.5 h-3.5 text-slate-500" />
-          امروز
-        </button>
+        {/* Zoom Controls & Today */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center bg-white border border-cyan-200/90 rounded-md overflow-hidden shrink-0">
+            <button
+              type="button"
+              onClick={() => onZoomChange(zoomLevel + 1)}
+              disabled={zoomLevel >= ZOOM_LEVELS.length - 1}
+              title="کوچک‌نمایی"
+              aria-label="کوچک‌نمایی"
+              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <select
+              value={zoomLevel}
+              onChange={(e) => onZoomChange(Number(e.target.value))}
+              aria-label="مقیاس محور زمان"
+              className="px-2 py-1 text-xs font-medium text-slate-700 bg-transparent border-x border-slate-200 focus:outline-none cursor-pointer"
+            >
+              {ZOOM_LEVELS.map((z) => (
+                <option key={z.level} value={z.level}>
+                  {z.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => onZoomChange(zoomLevel - 1)}
+              disabled={zoomLevel <= 0}
+              title="بزرگ‌نمایی"
+              aria-label="بزرگ‌نمایی"
+              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onScrollToToday}
+            title="پرش به تاریخ امروز"
+            className="px-2.5 py-1 text-xs font-medium bg-white border border-cyan-200/90 rounded-md text-slate-700 hover:bg-cyan-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          >
+            <CalendarClock className="w-3.5 h-3.5 text-cyan-700" />
+            امروز
+          </button>
+        </div>
       </div>
     </div>
   );

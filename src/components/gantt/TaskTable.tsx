@@ -404,7 +404,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
       {/* Header */}
       <div
         ref={headerRef}
-        className="overflow-hidden border-b border-slate-200 bg-slate-50 shrink-0"
+        className="overflow-hidden border-b border-sky-200 bg-sky-100/75 shrink-0"
         style={{ height: GANTT_HEADER_HEIGHT }}
       >
         <div className="flex items-stretch h-full" style={{ width: totalWidth + 32 }}>
@@ -414,7 +414,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
               <div
                 key={col.id}
                 style={{ width: col.width }}
-                className="relative px-2.5 flex items-center border-l border-slate-200/80 text-[11px] font-semibold text-slate-600 shrink-0"
+                className="relative px-2.5 flex items-center border-l border-sky-200 text-[11px] font-semibold text-slate-800 shrink-0"
               >
                 <span className={`truncate w-full ${alignEnd ? 'text-left' : 'text-right'}`}>
                   {col.name}
@@ -427,7 +427,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
               </div>
             );
           })}
-          <div className="w-8 shrink-0 border-l border-slate-200/60" />
+          <div className="w-8 shrink-0 border-l border-sky-200" />
         </div>
       </div>
 
@@ -458,12 +458,12 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                     onSelectTask(task.id, mode);
                   }}
                   style={{ height: GANTT_ROW_HEIGHT }}
-                  className={`group flex items-stretch border-b border-slate-100 transition-colors cursor-pointer ${
+                  className={`group flex items-stretch border-b transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-50/90'
+                      ? 'bg-amber-100 border-b-amber-300 ring-1 ring-inset ring-amber-400/80 shadow-[inset_-4px_0_0_0_#d97706] font-medium'
                       : task.isSummary
-                        ? 'bg-slate-50/60 hover:bg-slate-100/70'
-                        : 'hover:bg-slate-50'
+                        ? 'bg-slate-50/80 border-slate-200 hover:bg-slate-100/80'
+                        : 'border-slate-200 hover:bg-sky-50/40'
                   }`}
                 >
                   {visibleCols.map((col) => {
@@ -478,7 +478,9 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                           e.stopPropagation();
                           startEdit(task, col.id);
                         }}
-                        className={`px-2.5 flex items-center border-l border-slate-100 shrink-0 ${
+                        className={`px-2.5 flex items-center border-l shrink-0 ${
+                          isSelected ? 'border-amber-300/90' : 'border-slate-200/90'
+                        } ${
                           isEditingDate ? 'overflow-visible z-30' : 'overflow-hidden'
                         } ${alignEnd ? 'justify-end' : ''} ${
                           isCrit && col.id === 'outline' ? 'text-red-700' : ''
@@ -488,7 +490,11 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                       </div>
                     );
                   })}
-                  <div className="w-8 shrink-0 flex items-center justify-center">
+                  <div
+                    className={`w-8 shrink-0 flex items-center justify-center border-l ${
+                      isSelected ? 'border-amber-300/90' : 'border-slate-200/90'
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={(e) => {
@@ -497,7 +503,11 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                       }}
                       title="مشخصات فعالیت"
                       aria-label={`مشخصات ${task.name}`}
-                      className="p-1 rounded text-slate-400 opacity-0 group-hover:opacity-100 hover:text-slate-800 hover:bg-slate-200/70 transition-opacity cursor-pointer"
+                      className={`p-1 rounded hover:text-slate-900 hover:bg-amber-200/70 transition-opacity cursor-pointer ${
+                        isSelected
+                          ? 'opacity-100 text-amber-800'
+                          : 'text-slate-400 opacity-0 group-hover:opacity-100'
+                      }`}
                     >
                       <Info className="w-3.5 h-3.5" />
                     </button>

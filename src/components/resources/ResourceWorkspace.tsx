@@ -414,8 +414,10 @@ export const ResourceWorkspace: React.FC<ResourceWorkspaceProps> = ({
                         style={{ height: GANTT_ROW_HEIGHT }}
                         onClick={() => setSelectedResourceId(row.resource.id)}
                         onDoubleClick={() => onOpenResourceModal(row.resource.id)}
-                        className={`group flex items-stretch border-b border-slate-100 cursor-pointer transition-colors ${
-                          isSel ? 'bg-amber-50/90' : 'hover:bg-slate-50'
+                        className={`group flex items-stretch border-b cursor-pointer transition-colors ${
+                          isSel
+                            ? 'bg-amber-100 border-b-amber-300 ring-1 ring-inset ring-amber-400/80 shadow-[inset_-4px_0_0_0_#d97706]'
+                            : 'border-slate-100 hover:bg-slate-50'
                         }`}
                       >
                         <div className="w-48 px-2.5 flex items-center gap-1.5 border-l border-slate-100 shrink-0 overflow-hidden">
@@ -607,8 +609,10 @@ export const ResourceWorkspace: React.FC<ResourceWorkspaceProps> = ({
                   <div
                     key={`r-heat-${res.id}`}
                     style={{ top, height: GANTT_ROW_HEIGHT }}
-                    className={`absolute left-0 right-0 border-b border-slate-100 ${
-                      selectedResourceId === res.id ? 'bg-amber-50/40' : ''
+                    className={`absolute left-0 right-0 border-b ${
+                      selectedResourceId === res.id
+                        ? 'bg-amber-100/80 border-amber-300'
+                        : 'border-slate-100'
                     }`}
                   >
                     {dayList.map((dStr, i) => {
