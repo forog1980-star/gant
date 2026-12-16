@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import {
   Baseline,
   CalendarEvent,
@@ -20,12 +21,6 @@ import { formatJalaliNumeric } from './jalali';
 export const DEFAULT_ROLES: Role[] = [
   { id: 'Default:0', name: 'تعریف‌نشده' },
   { id: 'Default:1', name: 'مدیر پروژه' },
-  { id: '0', name: 'معمار' },
-  { id: '1', name: 'بنّا' },
-  { id: '2', name: 'سرکارگر' },
-  { id: '3', name: 'دکوراتور' },
-  { id: '4', name: 'اپراتور بیل مکانیکی' },
-  { id: '5', name: 'سقف‌کار' },
 ];
 
 export const DEFAULT_TASK_COLUMNS: TaskColumnConfig[] = [
@@ -732,4 +727,111 @@ export function triggerFileDownload(filename: string, content: string, mimeType:
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Exports project tasks (including custom columns) and resources to a native RTL Excel (.xlsx) workbook.
+ */
+export function exportToExcelXlsx(project: ProjectData, filename: string): void {
+  const resourceMap = new Map(project.resources.map((r) => [r.id, r]));
+  const roleMap = new Map(project.roles.map((r) => [r.id, r.name]));
+  const wb = XLSX.utils.book_new();
+  wb.Workbook = { Views: [{ RTL: true }] };
+
+  const customHeaders = project.customColumns.map((cc) => cc.name);
+  const taskHeader = [
+    'شناسه',
+    'کد ساختاری',
+    'نام فعالیت',
+    'تاریخ شروع (شمسی)',
+    'تاریخ پایان (شمسی)',
+    'مدت (روز)',
+    'درصد پیشرفت',
+    'هزینه',
+    'منابع',
+    'پیشنیازها',
+    'مسیر بحرانی',
+    'یادداشت‌ها',
+    ...customHeaders,
+  ];
+
+  const taskRows: Array<Array<string | number>> = [taskHeader];
+  project.tasks.forEach((t) => {
+    const allocs = project.allocations
+      .filter((a) => a.taskId === t.id)
+      .map((a) => `${resourceMap.get(a.resourceId)?.name ?? a.resourceId} (${a.load}%)`)
+      .join('؛ ');
+    const preds = project.dependencies
+      .filter((d) => d.successorId === t.id)
+      .map((d) => `${d.predecessorId}:${d.type}${d.lag ? (d.lag > 0 ? `+${d.lag}` : d.lag) : ''}`)
+      .join('؛ ');
+    const customCells = project.customColumns.map((cc) => {
+      const val = t.customValues[cc.id];
+      if (cc.type === 'boolean') return val ? 'بله' : 'خیر';
+      if (cc.type === 'date' && val) return formatJalaliNumeric(String(val));
+      return val !== undefined && val !== null ? String(val) : '';
+    });
+
+    taskRows.push([
+      t.id,
+      t.outlineNumber,
+      `${'  '.repeat(t.depth)}${t.name}`,
+      formatJalaliNumeric(t.startDate),
+      formatJalaliNumeric(t.displayEndDate),
+      t.duration,
+      `${t.completion}%`,
+      t.calculatedCost,
+      allocs,
+      preds,
+      t.isCritical ? 'بله' : 'خیر',
+      t.notes,
+      ...customCells,
+    ]);
+  });
+
+  const taskSheet = XLSX.utils.aoa_to_sheet(taskRows);
+  taskSheet['!cols'] = [
+    { wch: 8 },
+    { wch: 12 },
+    { wch: 32 },
+    { wch: 16 },
+    { wch: 16 },
+    { wch: 11 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 24 },
+    { wch: 16 },
+    { wch: 12 },
+    { wch: 28 },
+    ...customHeaders.map(() => ({ wch: 18 })),
+  ];
+  (taskSheet as Record<string, unknown>)['!views'] = [{ rightToLeft: true }];
+  XLSX.utils.book_append_sheet(wb, taskSheet, 'فعالیت‌ها');
+
+  if (project.resources.length > 0) {
+    const resRows: Array<Array<string | number>> = [
+      ['شناسه منبع', 'نام', 'نقش پیش‌فرض', 'ایمیل', 'تلفن', 'نرخ روزانه'],
+      ...project.resources.map((r) => [
+        r.id,
+        r.name,
+        roleMap.get(r.roleId) ?? r.roleId,
+        r.email,
+        r.phone,
+        r.standardRate,
+      ]),
+    ];
+    const resSheet = XLSX.utils.aoa_to_sheet(resRows);
+    resSheet['!cols'] = [
+      { wch: 12 },
+      { wch: 24 },
+      { wch: 22 },
+      { wch: 26 },
+      { wch: 16 },
+      { wch: 14 },
+    ];
+    (resSheet as Record<string, unknown>)['!views'] = [{ rightToLeft: true }];
+    XLSX.utils.book_append_sheet(wb, resSheet, 'منابع');
+  }
+
+  XLSX.writeFile(wb, filename);
 }

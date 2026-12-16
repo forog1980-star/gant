@@ -1,5 +1,7 @@
 export type ViewType = 'gantt' | 'resources' | 'pert';
 
+export type ProjectMode = 'simple' | 'pro';
+
 export type TaskPriority = 'LOWEST' | 'LOW' | 'NORMAL' | 'HIGH' | 'HIGHEST';
 
 export type ConstraintType = 'FS' | 'SS' | 'FF' | 'SF';
@@ -154,6 +156,7 @@ export interface ProjectData {
   criticalPathEnabled: boolean;
   zoomLevel: number; // 0..7
   activeFilter: BuiltInFilterId;
+  mode?: ProjectMode;
 }
 
 export interface ZoomLevelSpec {

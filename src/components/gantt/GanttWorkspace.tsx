@@ -263,10 +263,12 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
   };
 
   const selectedTask = selectedIds.length === 1 ? project.tasks.find((t) => t.id === selectedIds[0]) : null;
+  const projectMode = project.mode ?? 'pro';
 
   return (
     <div className="flex flex-col flex-1 min-h-0 bg-white">
       <GanttToolbar
+        projectMode={projectMode}
         selectedIds={selectedIds}
         canIndent={canIndent}
         canOutdent={canOutdent}
@@ -317,6 +319,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
       <div ref={containerRef} className="flex-1 flex min-h-0 overflow-hidden relative">
         <div style={{ width: `${splitPercent}%` }} className="h-full min-w-[240px] flex flex-col">
           <TaskTable
+            projectMode={projectMode}
             tasks={visibleTasks}
             allTasks={project.tasks}
             columns={project.taskColumns}
@@ -345,6 +348,7 @@ export const GanttWorkspace: React.FC<GanttWorkspaceProps> = ({
 
         <div className="flex-1 h-full min-w-[300px] flex flex-col">
           <GanttTimeline
+            projectMode={projectMode}
             tasks={visibleTasks}
             allTasks={project.tasks}
             dependencies={project.dependencies}

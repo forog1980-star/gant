@@ -3,6 +3,7 @@ import { Trash2, X } from 'lucide-react';
 import {
   addCalendarDays,
   addWorkingDays,
+  countWorkingDays,
   diffCalendarDays,
   findClosestWorkingDay,
   formatShortDate,
@@ -27,6 +28,7 @@ import {
   ConstraintType,
   HumanResource,
   ProjectCalendar,
+  ProjectMode,
   ResourceAllocation,
   TaskDependency,
   TaskItem,
@@ -34,6 +36,7 @@ import {
 import { GANTT_HEADER_HEIGHT, GANTT_ROW_HEIGHT } from './TaskTable';
 
 interface GanttTimelineProps {
+  projectMode: ProjectMode;
   tasks: TaskItem[];
   allTasks: TaskItem[];
   dependencies: TaskDependency[];
@@ -57,7 +60,7 @@ interface GanttTimelineProps {
 }
 
 interface DragState {
-  kind: 'move' | 'resize' | 'connect';
+  kind: 'move' | 'resize-start' | 'resize-end' | 'connect';
   taskId: number;
   startX: number;
   startY: number;
@@ -77,6 +80,7 @@ interface HeaderSpan {
 }
 
 export const GanttTimeline: React.FC<GanttTimelineProps> = ({
+  projectMode,
   tasks,
   allTasks,
   dependencies,
@@ -98,6 +102,7 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
   onUpdateDependency,
   onDeleteDependency,
 }) => {
+  const isSimple = projectMode === 'simple';
   const headerRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [hoveredTaskId, setHoveredTaskId] = useState<number | null>(null);
@@ -265,7 +270,7 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
   // Active hover / move / resize vertical guide & temporary overlap computation
   const activeGuide = useMemo(() => {
     const targetId =
-      drag && (drag.kind === 'move' || drag.kind === 'resize')
+      drag && (drag.kind === 'move' || drag.kind === 'resize-start' || drag.kind === 'resize-end')
         ? drag.taskId
         : !drag
           ? hoveredTaskId
@@ -297,11 +302,29 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
         : addWorkingDays(startDate, Math.max(1, task.duration), calendar);
       displayEndDate = task.isMilestone ? startDate : addCalendarDays(endDate, -1);
       deltaDays = diffCalendarDays(task.startDate, startDate);
-    } else if (drag && drag.taskId === task.id && drag.kind === 'resize' && !task.isMilestone) {
+    } else if (drag && drag.taskId === task.id && drag.kind === 'resize-end' && !task.isMilestone) {
       mode = 'resize';
       duration = Math.max(1, task.duration + drag.deltaDays);
       endDate = addWorkingDays(startDate, duration, calendar);
       displayEndDate = addCalendarDays(endDate, -1);
+      deltaDays = duration - task.duration;
+    } else if (drag && drag.taskId === task.id && drag.kind === 'resize-start' && !task.isMilestone) {
+      mode = 'resize';
+      let candidateStart = task.startDate;
+      if (drag.deltaDays !== 0) {
+        candidateStart = findClosestWorkingDay(
+          addCalendarDays(task.startDate, drag.deltaDays),
+          calendar,
+          drag.deltaDays >= 0 ? 1 : -1
+        );
+      }
+      if (candidateStart > task.displayEndDate) {
+        candidateStart = task.displayEndDate;
+      }
+      startDate = candidateStart;
+      duration = Math.max(1, countWorkingDays(startDate, task.endDate, calendar));
+      endDate = task.endDate;
+      displayEndDate = task.displayEndDate;
       deltaDays = duration - task.duration;
     }
 
@@ -421,10 +444,23 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
         if (targetDate !== task.startDate) {
           onUpdateTask(task.id, { startDate: targetDate });
         }
-      } else if (kind === 'resize' && deltaDays !== 0 && !task.isMilestone) {
+      } else if (kind === 'resize-end' && deltaDays !== 0 && !task.isMilestone) {
         const nextDur = Math.max(1, task.duration + deltaDays);
         if (nextDur !== task.duration) {
           onUpdateTask(task.id, { duration: nextDur });
+        }
+      } else if (kind === 'resize-start' && deltaDays !== 0 && !task.isMilestone) {
+        let candidateStart = findClosestWorkingDay(
+          addCalendarDays(task.startDate, deltaDays),
+          calendar,
+          deltaDays >= 0 ? 1 : -1
+        );
+        if (candidateStart > task.displayEndDate) {
+          candidateStart = task.displayEndDate;
+        }
+        const nextDur = Math.max(1, countWorkingDays(candidateStart, task.endDate, calendar));
+        if (candidateStart !== task.startDate || nextDur !== task.duration) {
+          onUpdateTask(task.id, { startDate: candidateStart, duration: nextDur });
         }
       } else if (kind === 'connect' && bodyRef.current) {
         const rect = bodyRef.current.getBoundingClientRect();
@@ -517,18 +553,18 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
       {/* Timeline 2-Tier Header */}
       <div
         ref={headerRef}
-        className="overflow-hidden border-b border-sky-200 bg-sky-100/75 shrink-0"
+        className="overflow-hidden border-b-2 border-sky-300 bg-sky-200/70 shrink-0"
         style={{ height: GANTT_HEADER_HEIGHT }}
       >
         <div className="relative h-full" style={{ width: totalWidth }}>
           {/* Top Tier (26px) */}
-          <div className="relative h-[26px] border-b border-sky-200/80">
+          <div className="relative h-[26px] border-b border-sky-300/90">
             {topSpans.map((span) => (
               <div
                 key={span.key}
                 dir="rtl"
                 style={{ left: span.left, width: span.width }}
-                className="absolute top-0 bottom-0 border-r border-sky-200 px-2 flex items-center text-[11px] font-semibold text-slate-800 overflow-hidden whitespace-nowrap"
+                className="absolute top-0 bottom-0 border-r border-sky-300 px-2 flex items-center text-[11px] font-semibold text-slate-800 overflow-hidden whitespace-nowrap"
               >
                 <span className="truncate">{span.label}</span>
               </div>
@@ -556,7 +592,7 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
                   key={span.key}
                   dir="rtl"
                   style={{ left: span.left, width: span.width }}
-                  className={`absolute top-0 bottom-0 border-r border-sky-200/80 flex items-center justify-center font-mono-num whitespace-nowrap transition-colors ${
+                  className={`absolute top-0 bottom-0 border-r border-sky-300/80 flex items-center justify-center font-mono-num whitespace-nowrap transition-colors ${
                     isGuideStart || isGuideEnd
                       ? activeGuide?.mode === 'hover'
                         ? 'bg-sky-600 text-white font-bold z-10'
@@ -673,7 +709,7 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
             <div
               key={`grid-${span.key}`}
               style={{ left: span.left + span.width }}
-              className="absolute top-0 bottom-0 w-px bg-slate-200/70 pointer-events-none"
+              className="absolute top-0 bottom-0 w-px bg-slate-300/65 pointer-events-none"
             />
           ))}
 
@@ -695,10 +731,10 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
                   isDropTarget
                     ? 'bg-amber-200/80 border-amber-400 ring-1 ring-inset ring-amber-500'
                     : isSelected
-                      ? 'bg-amber-100/85 border-amber-300 ring-1 ring-inset ring-amber-300/80'
+                      ? 'bg-amber-100/85 border-amber-400 ring-1 ring-inset ring-amber-300/80'
                       : task.isSummary
-                        ? 'bg-slate-50/55 border-slate-200/90'
-                        : 'border-slate-200/80'
+                        ? 'bg-slate-50/70 border-slate-300'
+                        : 'border-slate-300/85'
                 }`}
               />
             );
@@ -897,16 +933,16 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
             const rawWidth = task.isMilestone
               ? 0
               : Math.max(10, xForDate(task.endDate) - baseX);
-            const barLeft =
-              isDraggingThis && activeGuide && (drag.kind === 'move' || drag.kind === 'resize')
-                ? activeGuide.startX
-                : baseX;
-            const barWidth =
-              isDraggingThis && activeGuide && (drag.kind === 'move' || drag.kind === 'resize')
-                ? task.isMilestone
-                  ? 0
-                  : Math.max(8, activeGuide.endX - activeGuide.startX)
-                : rawWidth;
+            const isLiveBarDrag =
+              isDraggingThis &&
+              activeGuide &&
+              (drag.kind === 'move' || drag.kind === 'resize-start' || drag.kind === 'resize-end');
+            const barLeft = isLiveBarDrag ? activeGuide.startX : baseX;
+            const barWidth = isLiveBarDrag
+              ? task.isMilestone
+                ? 0
+                : Math.max(8, activeGuide.endX - activeGuide.startX)
+              : rawWidth;
 
             // Baseline snapshot bar if active
             const baselineSnap = activeBaseline?.tasks[task.id];
@@ -1007,12 +1043,14 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
                       }`}
                       style={!isCrit ? { backgroundColor: task.color } : undefined}
                     />
-                    <button
-                      type="button"
-                      onMouseDown={(e) => handleStartDrag(e, 'connect', task)}
-                      title="بکشید تا به فعالیت بعدی پیوند داده شود"
-                      className="absolute -right-3 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white opacity-0 group-hover:opacity-100 cursor-crosshair transition-opacity"
-                    />
+                    {!isSimple && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => handleStartDrag(e, 'connect', task)}
+                        title="بکشید تا به فعالیت بعدی پیوند داده شود"
+                        className="absolute -right-3 top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white opacity-0 group-hover:opacity-100 cursor-crosshair transition-opacity"
+                      />
+                    )}
                   </div>
                 ) : (
                   /* Regular Task Bar */
@@ -1056,19 +1094,31 @@ export const GanttTimeline: React.FC<GanttTimelineProps> = ({
                         }}
                       />
                     )}
-                    {/* Right resize handle */}
+                    {/* Left (Start) resize handle */}
                     <div
-                      onMouseDown={(e) => handleStartDrag(e, 'resize', task)}
-                      title="برای تغییر مدت فعالیت بکشید"
-                      className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-white/40 rounded-r-xs"
-                    />
-                    {/* Dependency connector handle */}
-                    <button
-                      type="button"
-                      onMouseDown={(e) => handleStartDrag(e, 'connect', task)}
-                      title="بکشید تا به فعالیت دیگری پیوند داده شود"
-                      className="absolute -right-3 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-amber-500 border-2 border-white shadow-xs opacity-0 group-hover:opacity-100 cursor-crosshair transition-opacity z-30"
-                    />
+                      onMouseDown={(e) => handleStartDrag(e, 'resize-start', task)}
+                      title="برای تغییر تاریخ شروع و مدت فعالیت بکشید"
+                      className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-white/45 rounded-l-xs flex items-center justify-center z-20"
+                    >
+                      <span className="w-[2px] h-2.5 bg-white/80 rounded-full opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+                    </div>
+                    {/* Right (End) resize handle */}
+                    <div
+                      onMouseDown={(e) => handleStartDrag(e, 'resize-end', task)}
+                      title="برای تغییر تاریخ پایان و مدت فعالیت بکشید"
+                      className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize hover:bg-white/45 rounded-r-xs flex items-center justify-center z-20"
+                    >
+                      <span className="w-[2px] h-2.5 bg-white/80 rounded-full opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+                    </div>
+                    {/* Dependency connector handle (Pro mode only) */}
+                    {!isSimple && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => handleStartDrag(e, 'connect', task)}
+                        title="بکشید تا به فعالیت دیگری پیوند داده شود"
+                        className="absolute -right-3 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-amber-500 border-2 border-white shadow-xs opacity-0 group-hover:opacity-100 cursor-crosshair transition-opacity z-30"
+                      />
+                    )}
                   </div>
                 )}
 

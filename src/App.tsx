@@ -9,8 +9,9 @@ import { ResourcePropertiesModal } from './components/modals/ResourcePropertiesM
 import { ProjectFilesModal } from './components/modals/ProjectFilesModal';
 import { ProjectSettingsModal } from './components/modals/ProjectSettingsModal';
 import { BaselineModal } from './components/modals/BaselineModal';
+import { AsanSazModal } from './components/modals/AsanSazModal';
 import { useProjectStore } from './hooks/useProjectStore';
-import { ViewType } from './types/gantt';
+import { ProjectMode, ViewType } from './types/gantt';
 
 interface ToastState {
   message: string;
@@ -28,7 +29,16 @@ export function App() {
   const [filesOpen, setFilesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [baselinesOpen, setBaselinesOpen] = useState(false);
+  const [asanSazOpen, setAsanSazOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+
+  const projectMode: ProjectMode = project.mode ?? 'pro';
+
+  useEffect(() => {
+    if (projectMode === 'simple' && activeView !== 'gantt') {
+      setActiveView('gantt');
+    }
+  }, [projectMode, activeView]);
 
   const notify = useCallback((message: string, kind: 'info' | 'error' = 'info') => {
     setToast({ message, kind });
@@ -115,10 +125,22 @@ export function App() {
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-slate-50 text-slate-900">
       <TopBar
         projectName={project.name}
+        projectMode={projectMode}
         activeView={activeView}
         onChangeView={setActiveView}
+        onChangeMode={(mode) => {
+          store.setProjectMode(mode);
+          if (mode === 'simple') setActiveView('gantt');
+          notify(
+            mode === 'simple'
+              ? 'حالت گانت چارت ساده فعال شد (داده‌های پروژه حفظ شده‌اند).'
+              : 'حالت گانت چارت حرفه‌ای فعال شد.',
+            'info'
+          );
+        }}
         onOpenProjectFiles={() => setFilesOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenAsanSaz={() => setAsanSazOpen(true)}
         onPrimaryAdd={handlePrimaryAdd}
         canUndo={store.canUndo}
         canRedo={store.canRedo}
@@ -189,6 +211,7 @@ export function App() {
       {/* Modals */}
       {editingTask && (
         <TaskPropertiesModal
+          projectMode={projectMode}
           task={editingTask}
           allTasks={project.tasks}
           dependencies={project.dependencies}
@@ -233,9 +256,11 @@ export function App() {
       {settingsOpen && (
         <ProjectSettingsModal
           project={project}
+          projectMode={projectMode}
           onClose={() => setSettingsOpen(false)}
           onSaveSettings={store.updateProjectSettings}
           onAddCustomColumn={store.addCustomColumn}
+          onDeleteCustomColumn={store.deleteCustomColumn}
         />
       )}
 
@@ -250,6 +275,8 @@ export function App() {
           onDelete={store.deleteBaseline}
         />
       )}
+
+      {asanSazOpen && <AsanSazModal onClose={() => setAsanSazOpen(false)} />}
 
       {/* Toast Banner */}
       {toast && (

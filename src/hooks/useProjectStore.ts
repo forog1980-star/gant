@@ -11,6 +11,7 @@ import {
   HumanResource,
   ProjectCalendar,
   ProjectData,
+  ProjectMode,
   ResourceAllocation,
   Role,
   TaskColumnConfig,
@@ -671,11 +672,34 @@ export function useProjectStore() {
         customColumns: [...prev.customColumns, col],
         taskColumns: [
           ...prev.taskColumns,
-          { id: col.id, name: col.name, visible: true, width: 100, isCustom: true },
+          { id: col.id, name: col.name, visible: true, width: 110, isCustom: true },
         ],
       }));
     },
     [commit]
+  );
+
+  const deleteCustomColumn = useCallback(
+    (colId: string) => {
+      commit((prev) => ({
+        ...prev,
+        customColumns: prev.customColumns.filter((c) => c.id !== colId),
+        taskColumns: prev.taskColumns.filter((c) => c.id !== colId),
+      }));
+    },
+    [commit]
+  );
+
+  const setProjectMode = useCallback(
+    (mode: ProjectMode) => {
+      commitViewOnly((prev) => ({
+        ...prev,
+        mode,
+        activeFilter: mode === 'simple' ? 'all' : prev.activeFilter,
+        criticalPathEnabled: mode === 'simple' ? false : prev.criticalPathEnabled,
+      }));
+    },
+    [commitViewOnly]
   );
 
   const loadProject = useCallback((nextProject: ProjectData) => {
@@ -722,6 +746,8 @@ export function useProjectStore() {
     setFilter,
     setTaskColumns,
     addCustomColumn,
+    deleteCustomColumn,
+    setProjectMode,
     loadProject,
     resetSampleProject,
   };

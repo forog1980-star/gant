@@ -5,6 +5,7 @@ import { formatPersianNumber, toEnglishDigits, toPersianDigits } from '../../eng
 import {
   CustomColumnDef,
   HumanResource,
+  ProjectMode,
   ResourceAllocation,
   TaskColumnConfig,
   TaskDependency,
@@ -25,6 +26,7 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
 };
 
 interface TaskTableProps {
+  projectMode: ProjectMode;
   tasks: TaskItem[];
   allTasks: TaskItem[];
   columns: TaskColumnConfig[];
@@ -44,6 +46,7 @@ interface TaskTableProps {
 }
 
 export const TaskTable: React.FC<TaskTableProps> = ({
+  projectMode,
   tasks,
   allTasks,
   columns,
@@ -65,7 +68,18 @@ export const TaskTable: React.FC<TaskTableProps> = ({
   const [editingCell, setEditingCell] = useState<{ taskId: number; colId: string } | null>(null);
   const [draftValue, setDraftValue] = useState<string>('');
 
-  const visibleCols = columns.filter((c) => c.visible);
+  const SIMPLE_COLUMN_IDS = new Set([
+    'outline',
+    'name',
+    'startDate',
+    'displayEndDate',
+    'duration',
+    'completion',
+  ]);
+  const visibleCols =
+    projectMode === 'simple'
+      ? columns.filter((c) => SIMPLE_COLUMN_IDS.has(c.id))
+      : columns.filter((c) => c.visible);
   const totalWidth = visibleCols.reduce((sum, c) => sum + c.width, 0);
   const selectedSet = new Set(selectedIds);
   const resourceMap = new Map(resources.map((r) => [r.id, r]));
@@ -404,30 +418,33 @@ export const TaskTable: React.FC<TaskTableProps> = ({
       {/* Header */}
       <div
         ref={headerRef}
-        className="overflow-hidden border-b border-sky-200 bg-sky-100/75 shrink-0"
+        className="overflow-hidden border-b-2 border-sky-300 bg-sky-200/70 shrink-0"
         style={{ height: GANTT_HEADER_HEIGHT }}
       >
-        <div className="flex items-stretch h-full" style={{ width: totalWidth + 32 }}>
+        <div
+          className="flex items-stretch h-full border-r border-sky-300"
+          style={{ width: totalWidth + 32 }}
+        >
           {visibleCols.map((col) => {
             const alignEnd = ['duration', 'completion', 'cost'].includes(col.id);
             return (
               <div
                 key={col.id}
                 style={{ width: col.width }}
-                className="relative px-2.5 flex items-center border-l border-sky-200 text-[11px] font-semibold text-slate-800 shrink-0"
+                className="relative px-2.5 flex items-center border-l border-sky-300 text-[11px] font-bold text-slate-800 shrink-0"
               >
                 <span className={`truncate w-full ${alignEnd ? 'text-left' : 'text-right'}`}>
                   {col.name}
                 </span>
                 <div
                   onMouseDown={(e) => startResize(e, col.id, col.width)}
-                  className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-amber-400/70 transition-colors"
+                  className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-amber-400/80 transition-colors"
                   title="برای تغییر عرض ستون بکشید"
                 />
               </div>
             );
           })}
-          <div className="w-8 shrink-0 border-l border-sky-200" />
+          <div className="w-8 shrink-0 border-l border-sky-300" />
         </div>
       </div>
 
@@ -435,9 +452,9 @@ export const TaskTable: React.FC<TaskTableProps> = ({
       <div
         ref={bodyRef}
         onScroll={syncHeaderScroll}
-        className="flex-1 overflow-auto min-h-0"
+        className="flex-1 overflow-auto min-h-0 bg-white"
       >
-        <div style={{ width: totalWidth + 32 }}>
+        <div className="border-r border-slate-300" style={{ width: totalWidth + 32 }}>
           {tasks.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
               هیچ فعالیتی مطابق فیلتر فعلی یافت نشد.
@@ -460,10 +477,10 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                   style={{ height: GANTT_ROW_HEIGHT }}
                   className={`group flex items-stretch border-b transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-100 border-b-amber-300 ring-1 ring-inset ring-amber-400/80 shadow-[inset_-4px_0_0_0_#d97706] font-medium'
+                      ? 'bg-amber-100 border-b-amber-400 ring-1 ring-inset ring-amber-400 shadow-[inset_-4px_0_0_0_#d97706] font-medium'
                       : task.isSummary
-                        ? 'bg-slate-50/80 border-slate-200 hover:bg-slate-100/80'
-                        : 'border-slate-200 hover:bg-sky-50/40'
+                        ? 'bg-slate-100/80 border-slate-300 hover:bg-slate-200/60'
+                        : 'bg-white border-slate-300 hover:bg-sky-50/50'
                   }`}
                 >
                   {visibleCols.map((col) => {
@@ -479,7 +496,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                           startEdit(task, col.id);
                         }}
                         className={`px-2.5 flex items-center border-l shrink-0 ${
-                          isSelected ? 'border-amber-300/90' : 'border-slate-200/90'
+                          isSelected ? 'border-amber-300' : 'border-slate-300'
                         } ${
                           isEditingDate ? 'overflow-visible z-30' : 'overflow-hidden'
                         } ${alignEnd ? 'justify-end' : ''} ${
@@ -492,7 +509,7 @@ export const TaskTable: React.FC<TaskTableProps> = ({
                   })}
                   <div
                     className={`w-8 shrink-0 flex items-center justify-center border-l ${
-                      isSelected ? 'border-amber-300/90' : 'border-slate-200/90'
+                      isSelected ? 'border-amber-300' : 'border-slate-300'
                     }`}
                   >
                     <button

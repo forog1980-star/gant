@@ -185,14 +185,31 @@ export function createBlankProject(params: {
   description: string;
   weekends: boolean[];
   onlyShowWeekends: boolean;
+  mode?: 'simple' | 'pro';
+  extraRoles?: string[];
 }): ProjectData {
   const start = todayISO();
+  const mode = params.mode ?? 'pro';
+  const baseRoles =
+    mode === 'simple'
+      ? [{ id: 'Default:0', name: 'نامشخص' }]
+      : params.extraRoles && params.extraRoles.length > 0
+        ? [
+            { id: 'Default:0', name: 'نامشخص' },
+            { id: 'Default:1', name: 'مدیر پروژه' },
+            ...params.extraRoles
+              .filter((r) => r !== 'مدیر پروژه' && r !== 'نامشخص')
+              .map((r, idx) => ({ id: `role-init-${idx + 1}`, name: r })),
+          ]
+        : [...DEFAULT_ROLES];
+
   const base: ProjectData = {
     name: params.name.trim() || 'پروژه جدید',
     company: params.company.trim(),
     webLink: '',
     description: params.description.trim(),
     viewDate: start,
+    mode,
     calendar: {
       weekends: params.weekends,
       onlyShowWeekends: params.onlyShowWeekends,
@@ -230,7 +247,7 @@ export function createBlankProject(params: {
       },
     ],
     dependencies: [],
-    roles: [...DEFAULT_ROLES],
+    roles: baseRoles,
     resources: [],
     allocations: [],
     baselines: [],

@@ -6,6 +6,7 @@ import {
   CustomColumnDef,
   DependencyHardness,
   HumanResource,
+  ProjectMode,
   ResourceAllocation,
   Role,
   TaskDependency,
@@ -15,6 +16,7 @@ import {
 import { JalaliDateInput } from '../common/JalaliDateInput';
 
 interface TaskPropertiesModalProps {
+  projectMode: ProjectMode;
   task: TaskItem;
   allTasks: TaskItem[];
   dependencies: TaskDependency[];
@@ -51,6 +53,7 @@ const COLOR_PRESETS = [
 ];
 
 export const TaskPropertiesModal: React.FC<TaskPropertiesModalProps> = ({
+  projectMode,
   task,
   allTasks,
   dependencies,
@@ -65,6 +68,7 @@ export const TaskPropertiesModal: React.FC<TaskPropertiesModalProps> = ({
   onDeleteDependency,
   onSetTaskAllocations,
 }) => {
+  const isSimple = projectMode === 'simple';
   const [tab, setTab] = useState<'general' | 'predecessors' | 'resources' | 'cost'>('general');
 
   // General form state
@@ -191,29 +195,31 @@ export const TaskPropertiesModal: React.FC<TaskPropertiesModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="px-5 border-b border-slate-200 flex items-center gap-6 bg-slate-50 overflow-x-auto">
-          {(
-            [
-              { id: 'general', label: 'عمومی' },
-              { id: 'predecessors', label: `پیشنیازها (${toPersianDigits(taskDeps.length)})` },
-              { id: 'resources', label: `منابع (${toPersianDigits(allocDraft.length)})` },
-              { id: 'cost', label: 'هزینه و فیلدهای سفارشی' },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                tab === t.id
-                  ? 'border-slate-900 text-slate-900'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        {!isSimple && (
+          <div className="px-5 border-b border-slate-200 flex items-center gap-6 bg-slate-50 overflow-x-auto">
+            {(
+              [
+                { id: 'general', label: 'عمومی' },
+                { id: 'predecessors', label: `پیشنیازها (${toPersianDigits(taskDeps.length)})` },
+                { id: 'resources', label: `منابع (${toPersianDigits(allocDraft.length)})` },
+                { id: 'cost', label: 'هزینه و فیلدهای سفارشی' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                  tab === t.id
+                    ? 'border-slate-900 text-slate-900'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Body */}
         <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -270,20 +276,22 @@ export const TaskPropertiesModal: React.FC<TaskPropertiesModalProps> = ({
                     className="w-full px-2.5 py-1.5 text-xs font-mono-num border border-slate-200 rounded-md disabled:bg-slate-100"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">اولویت</label>
-                  <select
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md bg-white"
-                  >
-                    <option value="LOWEST">بسیار پایین</option>
-                    <option value="LOW">پایین</option>
-                    <option value="NORMAL">عادی</option>
-                    <option value="HIGH">بالا</option>
-                    <option value="HIGHEST">بسیار بالا</option>
-                  </select>
-                </div>
+                {!isSimple && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">اولویت</label>
+                    <select
+                      value={priority}
+                      onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md bg-white"
+                    >
+                      <option value="LOWEST">بسیار پایین</option>
+                      <option value="LOW">پایین</option>
+                      <option value="NORMAL">عادی</option>
+                      <option value="HIGH">بالا</option>
+                      <option value="HIGHEST">بسیار بالا</option>
+                    </select>
+                  </div>
+                )}
               </div>
 
               {!task.isSummary && (
@@ -298,25 +306,27 @@ export const TaskPropertiesModal: React.FC<TaskPropertiesModalProps> = ({
                     نقطه عطف (مدت صفر)
                   </label>
 
-                  <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={earliestStartEnabled}
-                        onChange={(e) => setEarliestStartEnabled(e.target.checked)}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-amber-500"
-                      />
-                      قید زودترین تاریخ شروع
-                    </label>
-                    {earliestStartEnabled && (
-                      <div className="w-36">
-                        <JalaliDateInput
-                          value={earliestStart}
-                          onChange={(iso) => setEarliestStart(iso)}
+                  {!isSimple && (
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={earliestStartEnabled}
+                          onChange={(e) => setEarliestStartEnabled(e.target.checked)}
+                          className="rounded border-slate-300 text-slate-900 focus:ring-amber-500"
                         />
-                      </div>
-                    )}
-                  </div>
+                        قید زودترین تاریخ شروع
+                      </label>
+                      {earliestStartEnabled && (
+                        <div className="w-36">
+                          <JalaliDateInput
+                            value={earliestStart}
+                            onChange={(iso) => setEarliestStart(iso)}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -344,17 +354,19 @@ export const TaskPropertiesModal: React.FC<TaskPropertiesModalProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">لینک وب</label>
-                <input
-                  type="url"
-                  dir="ltr"
-                  value={webLink}
-                  onChange={(e) => setWebLink(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-md"
-                />
-              </div>
+              {!isSimple && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">لینک وب</label>
+                  <input
+                    type="url"
+                    dir="ltr"
+                    value={webLink}
+                    onChange={(e) => setWebLink(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-md"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">یادداشت‌ها</label>
