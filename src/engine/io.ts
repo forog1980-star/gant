@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import {
   Baseline,
   CalendarEvent,
@@ -16,7 +15,8 @@ import {
   TaskPriority,
 } from '../types/gantt';
 import { recalculateProject } from './scheduler';
-import { formatJalaliNumeric } from './jalali';
+import { formatJalaliNumeric, formatJalaliShort, toPersianDigits } from './jalali';
+export { exportGanttToExcelXlsx as exportToExcelXlsx } from './excelExport';
 
 export const DEFAULT_ROLES: Role[] = [
   { id: 'Default:0', name: 'تعریف‌نشده' },
@@ -688,33 +688,180 @@ export function exportToCsv(project: ProjectData): string {
   return '\uFEFF' + rows.join('\n');
 }
 
+export type CalendarProvider =
+  | 'outlook-desktop'
+  | 'outlook-web'
+  | 'google'
+  | 'apple'
+  | 'standard';
+
+export interface CalendarExportOptions {
+  provider?: CalendarProvider;
+  scope?: 'all' | 'milestones' | 'critical';
+  includeAlarm?: boolean;
+  includeJalaliInTitle?: boolean;
+}
+
+function escapeIcsText(text: string): string {
+  return (text || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
 /**
- * Exports project tasks to standard iCalendar (.ics) format.
+ * Exports project tasks to RFC 5545 iCalendar (.ics) tailored for Outlook, Google Calendar, Apple Calendar, or standard clients.
  */
-export function exportToIcs(project: ProjectData): string {
+export function exportToIcs(
+  project: ProjectData,
+  options: CalendarExportOptions = {}
+): string {
+  const {
+    provider = 'standard',
+    scope = 'all',
+    includeAlarm = true,
+    includeJalaliInTitle = true,
+  } = options;
+
+  const filteredTasks = project.tasks.filter((t) => {
+    if (scope === 'milestones') return t.isMilestone;
+    if (scope === 'critical') return t.isCritical;
+    return !t.isSummary;
+  });
+  const tasksToExport = filteredTasks.length > 0 ? filteredTasks : project.tasks;
+
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//GanttProject Web//EN',
-    `X-WR-CALNAME:${project.name}`,
+    'PRODID:-//AsanSaz GanttProject//FA',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${escapeIcsText(project.name)}`,
+    'X-WR-TIMEZONE:Asia/Tehran',
   ];
 
-  project.tasks.forEach((t) => {
+  if (provider === 'outlook-desktop' || provider === 'outlook-web') {
+    lines.push('X-MS-OLK-FORCEINSPECTOROPEN:TRUE');
+    lines.push(`X-WR-CALDESC:${escapeIcsText(project.description || `برنامه زمان‌بندی ${project.name}`)}`);
+  }
+
+  // Standard Asia/Tehran VTIMEZONE block for Outlook / Apple / Google compatibility
+  lines.push(
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Tehran',
+    'X-LIC-LOCATION:Asia/Tehran',
+    'BEGIN:STANDARD',
+    'TZOFFSETFROM:+0330',
+    'TZOFFSETTO:+0330',
+    'TZNAME:+0330',
+    'DTSTART:19700101T000000',
+    'END:STANDARD',
+    'END:VTIMEZONE'
+  );
+
+  const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+
+  tasksToExport.forEach((t) => {
     const dtStart = t.startDate.replace(/-/g, '');
-    const dtEnd = t.endDate.replace(/-/g, '') || dtStart;
+    // RFC 5545 all-day DTEND is exclusive (t.endDate is already exclusive for non-milestones)
+    const dtEnd = t.isMilestone
+      ? dtStart
+      : (t.endDate || t.startDate).replace(/-/g, '');
+
+    const jalaliRange = t.isMilestone
+      ? formatJalaliShort(t.startDate)
+      : `${formatJalaliShort(t.startDate)} تا ${formatJalaliShort(t.displayEndDate)}`;
+
+    const prefix = t.isMilestone ? '[نقطه عطف] ' : '';
+    const titleSuffix = includeJalaliInTitle ? ` (${formatJalaliNumeric(t.startDate)})` : '';
+    const summary = `${prefix}${t.name}${titleSuffix}`;
+
+    const descLines = [
+      `پروژه: ${project.name}`,
+      project.company ? `سازمان: ${project.company}` : '',
+      `بازه شمسی: ${jalaliRange}`,
+      `مدت: ${toPersianDigits(t.duration)} روز کاری | پیشرفت: ${toPersianDigits(t.completion)}٪`,
+      t.isCritical ? 'وضعیت: مسیر بحرانی' : '',
+      t.notes ? `یادداشت: ${t.notes}` : '',
+    ].filter(Boolean);
+
+    const categories = [
+      project.name,
+      t.isMilestone ? 'نقطه عطف' : 'فعالیت',
+      t.isCritical ? 'مسیر بحرانی' : '',
+    ]
+      .filter(Boolean)
+      .map(escapeIcsText)
+      .join(',');
+
     lines.push('BEGIN:VEVENT');
-    lines.push(`UID:${t.uid}@ganttproject`);
-    lines.push(`SUMMARY:${t.isMilestone ? '[نقطه عطف] ' : ''}${t.name.replace(/\n/g, ' ')}`);
+    lines.push(`UID:${t.uid}@asansaz-ganttproject`);
+    lines.push(`DTSTAMP:${nowStamp}`);
+    lines.push(`SUMMARY:${escapeIcsText(summary)}`);
     lines.push(`DTSTART;VALUE=DATE:${dtStart}`);
-    lines.push(`DTEND;VALUE=DATE:${dtEnd}`);
-    if (t.notes) {
-      lines.push(`DESCRIPTION:${t.notes.replace(/\n/g, '\\n')}`);
+    if (dtEnd && dtEnd > dtStart) {
+      lines.push(`DTEND;VALUE=DATE:${dtEnd}`);
+    }
+    lines.push(`DESCRIPTION:${escapeIcsText(descLines.join('\n'))}`);
+    lines.push(`CATEGORIES:${categories}`);
+    lines.push('TRANSP:TRANSPARENT');
+    if (provider === 'outlook-desktop' || provider === 'outlook-web') {
+      lines.push('X-MICROSOFT-CDO-BUSYSTATUS:BUSY');
+      lines.push(t.isCritical ? 'PRIORITY:1' : 'PRIORITY:5');
+    }
+    if (includeAlarm) {
+      lines.push(
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${escapeIcsText(`یادآوری شروع: ${t.name}`)}`,
+        'TRIGGER:-P1D',
+        'END:VALARM'
+      );
     }
     lines.push('END:VEVENT');
   });
 
   lines.push('END:VCALENDAR');
   return lines.join('\r\n');
+}
+
+/**
+ * Builds a direct Google Calendar "Add Event" URL for a project task or milestone.
+ */
+export function buildGoogleCalendarUrl(task: TaskItem, project: ProjectData): string {
+  const start = task.startDate.replace(/-/g, '');
+  const end = (task.isMilestone ? task.startDate : task.endDate || task.startDate).replace(
+    /-/g,
+    ''
+  );
+  const title = `${task.isMilestone ? '[نقطه عطف] ' : ''}${task.name} — ${project.name}`;
+  const details = `پروژه: ${project.name}\nشروع شمسی: ${formatJalaliShort(task.startDate)}\nپایان شمسی: ${formatJalaliShort(task.displayEndDate)}\nمدت: ${toPersianDigits(task.duration)} روز کاری${task.notes ? `\n${task.notes}` : ''}`;
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title,
+    dates: `${start}/${end}`,
+    details,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+/**
+ * Builds a direct Outlook Web (Microsoft 365 / Outlook.com) "Add Event" URL for a task or milestone.
+ */
+export function buildOutlookWebCalendarUrl(task: TaskItem, project: ProjectData): string {
+  const title = `${task.isMilestone ? '[نقطه عطف] ' : ''}${task.name} — ${project.name}`;
+  const body = `پروژه: ${project.name}\nشروع شمسی: ${formatJalaliShort(task.startDate)}\nپایان شمسی: ${formatJalaliShort(task.displayEndDate)}\nمدت: ${toPersianDigits(task.duration)} روز کاری${task.notes ? `\n${task.notes}` : ''}`;
+  const params = new URLSearchParams({
+    path: '/calendar/action/compose',
+    rru: 'addevent',
+    subject: title,
+    startdt: `${task.startDate}T08:00:00`,
+    enddt: `${task.displayEndDate || task.startDate}T17:00:00`,
+    allday: 'true',
+    body,
+  });
+  return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
 }
 
 export function triggerFileDownload(filename: string, content: string, mimeType: string) {
@@ -727,111 +874,4 @@ export function triggerFileDownload(filename: string, content: string, mimeType:
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
-}
-
-/**
- * Exports project tasks (including custom columns) and resources to a native RTL Excel (.xlsx) workbook.
- */
-export function exportToExcelXlsx(project: ProjectData, filename: string): void {
-  const resourceMap = new Map(project.resources.map((r) => [r.id, r]));
-  const roleMap = new Map(project.roles.map((r) => [r.id, r.name]));
-  const wb = XLSX.utils.book_new();
-  wb.Workbook = { Views: [{ RTL: true }] };
-
-  const customHeaders = project.customColumns.map((cc) => cc.name);
-  const taskHeader = [
-    'شناسه',
-    'کد ساختاری',
-    'نام فعالیت',
-    'تاریخ شروع (شمسی)',
-    'تاریخ پایان (شمسی)',
-    'مدت (روز)',
-    'درصد پیشرفت',
-    'هزینه',
-    'منابع',
-    'پیشنیازها',
-    'مسیر بحرانی',
-    'یادداشت‌ها',
-    ...customHeaders,
-  ];
-
-  const taskRows: Array<Array<string | number>> = [taskHeader];
-  project.tasks.forEach((t) => {
-    const allocs = project.allocations
-      .filter((a) => a.taskId === t.id)
-      .map((a) => `${resourceMap.get(a.resourceId)?.name ?? a.resourceId} (${a.load}%)`)
-      .join('؛ ');
-    const preds = project.dependencies
-      .filter((d) => d.successorId === t.id)
-      .map((d) => `${d.predecessorId}:${d.type}${d.lag ? (d.lag > 0 ? `+${d.lag}` : d.lag) : ''}`)
-      .join('؛ ');
-    const customCells = project.customColumns.map((cc) => {
-      const val = t.customValues[cc.id];
-      if (cc.type === 'boolean') return val ? 'بله' : 'خیر';
-      if (cc.type === 'date' && val) return formatJalaliNumeric(String(val));
-      return val !== undefined && val !== null ? String(val) : '';
-    });
-
-    taskRows.push([
-      t.id,
-      t.outlineNumber,
-      `${'  '.repeat(t.depth)}${t.name}`,
-      formatJalaliNumeric(t.startDate),
-      formatJalaliNumeric(t.displayEndDate),
-      t.duration,
-      `${t.completion}%`,
-      t.calculatedCost,
-      allocs,
-      preds,
-      t.isCritical ? 'بله' : 'خیر',
-      t.notes,
-      ...customCells,
-    ]);
-  });
-
-  const taskSheet = XLSX.utils.aoa_to_sheet(taskRows);
-  taskSheet['!cols'] = [
-    { wch: 8 },
-    { wch: 12 },
-    { wch: 32 },
-    { wch: 16 },
-    { wch: 16 },
-    { wch: 11 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 24 },
-    { wch: 16 },
-    { wch: 12 },
-    { wch: 28 },
-    ...customHeaders.map(() => ({ wch: 18 })),
-  ];
-  (taskSheet as Record<string, unknown>)['!views'] = [{ rightToLeft: true }];
-  XLSX.utils.book_append_sheet(wb, taskSheet, 'فعالیت‌ها');
-
-  if (project.resources.length > 0) {
-    const resRows: Array<Array<string | number>> = [
-      ['شناسه منبع', 'نام', 'نقش پیش‌فرض', 'ایمیل', 'تلفن', 'نرخ روزانه'],
-      ...project.resources.map((r) => [
-        r.id,
-        r.name,
-        roleMap.get(r.roleId) ?? r.roleId,
-        r.email,
-        r.phone,
-        r.standardRate,
-      ]),
-    ];
-    const resSheet = XLSX.utils.aoa_to_sheet(resRows);
-    resSheet['!cols'] = [
-      { wch: 12 },
-      { wch: 24 },
-      { wch: 22 },
-      { wch: 26 },
-      { wch: 16 },
-      { wch: 14 },
-    ];
-    (resSheet as Record<string, unknown>)['!views'] = [{ rightToLeft: true }];
-    XLSX.utils.book_append_sheet(wb, resSheet, 'منابع');
-  }
-
-  XLSX.writeFile(wb, filename);
 }

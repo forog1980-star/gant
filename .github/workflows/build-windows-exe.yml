@@ -2,8 +2,8 @@ name: Build Windows Installer (.exe)
 
 on:
   push:
-    branches: [main, master]
-    tags: ['v*']
+    branches-ignore:
+      - 'gh-pages'
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -24,27 +26,50 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build web assets and Windows EXE installer
+      - name: Build Windows Setup EXE
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm run build:win
 
-      - name: Upload Windows Installer Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: GanttProject-AsanSaz-Windows
-          path: |
-            release/GanttProject-AsanSaz-Setup.exe
-            release/GanttProject-AsanSaz-Portable.exe
+      - name: Verify Setup EXE exists
+        shell: pwsh
+        run: |
+          if (!(Test-Path "release/GanttProject-AsanSaz-Setup.exe")) {
+            Write-Error "Setup EXE was not generated!"
+            exit 1
+          }
+          Get-Item "release/GanttProject-AsanSaz-Setup.exe"
 
-      - name: Publish to GitHub Releases (latest)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: "نسخه نصبی ویندوز — گانت‌پروژه آسان‌ساز"
-          body: |
-            ### دانلود نسخه نصبی ویندوز (آفلاین)
-            - **GanttProject-AsanSaz-Setup.exe**: فایل نصبی کامل ویندوز (با میانبر روی دسکتاپ و منوی استارت)
-            - **GanttProject-AsanSaz-Portable.exe**: نسخه پرتابل بدون نیاز به نصب
-          make_latest: true
-          files: |
-            release/GanttProject-AsanSaz-Setup.exe
-            release/GanttProject-AsanSaz-Portable.exe
+      - name: Publish Setup EXE to GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Continue"
+          gh release view v1.0.0 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload v1.0.0 "release/GanttProject-AsanSaz-Setup.exe" --clobber
+          } else {
+            gh release create v1.0.0 "release/GanttProject-AsanSaz-Setup.exe" `
+              --title "GanttProject AsanSaz - Windows Installer" `
+              --notes "فایل نصبی آفلاین ویندوز — گروه نرم‌افزاری آسان‌ساز" `
+              --latest
+          }
+
+      - name: Update direct EXE download link in README.md
+        shell: pwsh
+        run: |
+          $repo = "${{ github.repository }}"
+          $directUrl = "https://github.com/$repo/releases/latest/download/GanttProject-AsanSaz-Setup.exe"
+          $content = Get-Content -Path "README.md" -Raw -Encoding UTF8
+          $pattern = '<!-- EXE_LINK_START -->[\s\S]*?<!-- EXE_LINK_END -->'
+          $replacement = "<!-- EXE_LINK_START -->`n### [⬇️ دانلود مستقیم فایل نصبی ویندوز (GanttProject-AsanSaz-Setup.exe)]($directUrl)`n<!-- EXE_LINK_END -->"
+          $updated = [regex]::Replace($content, $pattern, $replacement)
+          if ($updated -ne $content) {
+            Set-Content -Path "README.md" -Value $updated -Encoding UTF8 -NoNewline
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add README.md
+            git commit -m "Update direct Windows installer download link [skip ci]"
+            git push
+          }

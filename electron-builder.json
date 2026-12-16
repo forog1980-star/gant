@@ -1,7 +1,7 @@
 {
   "appId": "ir.asansaz.ganttproject",
   "productName": "GanttProject AsanSaz",
-  "copyright": "Copyright © گروه نرم‌افزاری آسان‌ساز",
+  "copyright": "Copyright (c) AsanSaz Software Group",
   "directories": {
     "output": "release"
   },
@@ -15,13 +15,9 @@
       {
         "target": "nsis",
         "arch": ["x64"]
-      },
-      {
-        "target": "portable",
-        "arch": ["x64"]
       }
     ],
-    "artifactName": "GanttProject-AsanSaz-${version}-${target}.${ext}"
+    "artifactName": "GanttProject-AsanSaz-Setup.exe"
   },
   "nsis": {
     "oneClick": false,
@@ -29,10 +25,7 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "گانت‌پروژه آسان‌ساز",
+    "shortcutName": "GanttProject AsanSaz",
     "artifactName": "GanttProject-AsanSaz-Setup.exe"
-  },
-  "portable": {
-    "artifactName": "GanttProject-AsanSaz-Portable.exe"
   }
 }

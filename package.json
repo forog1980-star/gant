@@ -2,8 +2,8 @@
   "name": "ganttproject-web",
   "private": true,
   "version": "3.4.0",
-  "description": "گانت‌پروژه — نرم‌افزار زمان‌بندی و مدیریت پروژه فارسی (گروه نرم‌افزاری آسان‌ساز)",
-  "author": "گروه نرم‌افزاری آسان‌ساز",
+  "description": "GanttProject AsanSaz - Persian Project Scheduling and Gantt Chart",
+  "author": "AsanSaz Software Group",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.3.1",
+    "exceljs": "^4.4.0",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
