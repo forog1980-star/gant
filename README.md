@@ -1,25 +1,50 @@
-# GanttProject Web
+<div dir="rtl">
 
-A React and TypeScript rewrite of GanttProject for project scheduling, critical path analysis, resource load management, and PERT network visualization.
+# گانت‌پروژه — گروه نرم‌افزاری آسان‌ساز
 
-## Features
+نرم‌افزار دسکتاپ **آفلاین و فارسی** زمان‌بندی و مدیریت پروژه با تقویم شمسی، نمودار گانت تعاملی (حالت ساده و حرفه‌ای)، تحلیل مسیر بحرانی، نمودار منابع و شبکه پرت.
 
-- **Interactive Gantt Chart**: Hierarchical task tree with expand/collapse, inline editing, drag-to-reschedule bars, drag-to-resize durations, visual dependency linking (FS, SS, FF, SF with lag and Strong/Rubber constraints), and synchronized multi-scale calendar timelines.
-- **Critical Path Method (CPM)**: Automatic forward/backward pass scheduling, slack calculation, and critical path highlighting across Gantt and PERT views.
-- **Resource Load Heatmap**: Manage team members, roles, daily rates, and vacation days off; view daily allocation percentages and overallocation alerts (>100%) alongside expandable task assignments.
-- **PERT Network Diagram**: Topological dependency graph with pan/zoom, slack/duration metrics, and critical path edges.
-- **Baselines & Filters**: Create and compare schedule baseline snapshots, filter tasks (incomplete, critical, due today, in progress, overdue), and configure custom task columns.
-- **File Compatibility**: Import and export standard `.gan` XML project files, plus export schedules to `.csv` and `.ics` (iCalendar), with automatic `localStorage` persistence and Undo/Redo history.
+---
 
-## Development
+## دانلود نسخه نصبی ویندوز (EXE)
+
+> **برای دانلود آخرین نسخه نصبی ویندوز روی لینک زیر کلیک کنید:**
+>
+> - **[دانلود فایل نصبی ویندوز (GanttProject-AsanSaz-Setup.exe)](../../releases/latest/download/GanttProject-AsanSaz-Setup.exe)**
+> - **[دانلود نسخه پرتابل بدون نیاز به نصب (GanttProject-AsanSaz-Portable.exe)](../../releases/latest/download/GanttProject-AsanSaz-Portable.exe)**
+> - **[مشاهده صفحه انتشارها (Releases)](../../releases/latest)**
+
+*(بلافاصله پس از انتقال این پروژه به مخزن گیت‌هاب شما، ورک‌فلو خودکار `Build Windows Installer (.exe)` در بخش Actions اجرا شده و فایل‌های `.exe` را در همین لینک‌های بالا آماده دانلود می‌کند.)*
+
+---
+
+## امکانات نرم‌افزار
+
+- **دو حالت کاری ساده و حرفه‌ای**: انتخاب سریع بین «تولید گانت چارت ساده» (فقط نمودار گانت با ورود سریع تاریخ و کشیدن نوار از دو طرف) و «تولید گانت چارت حرفه‌ای» (امکانات کامل مدیریت پروژه).
+- **تقویم کامل شمسی**: نمایش تمام تاریخ‌ها، مقیاس‌های محور زمان، انتخاب‌گر تاریخ و تعطیلات پایان هفته (پنجشنبه و جمعه) به تقویم جلالی.
+- **نمودار گانت تعاملی**: ویرایش درون‌جدولی، کشیدن نوار فعالیت از ابتدا و انتها همراه با خطوط راهنمای تاریخ و نمایش همپوشانی، نقاط عطف و ساختار درختی فعالیت‌ها.
+- **تحلیل مسیر بحرانی (CPM) و شبکه پرت (PERT)**: محاسبه خودکار شناوری، مسیر بحرانی و نمایش گراف وابستگی‌ها.
+- **مدیریت منابع و الگوهای تخصصی نقش‌ها**: الگوهای آماده نقش‌ها برای حوزه‌های نرم‌افزار، عمران و ساختمان، تولید قطعات و مهندسی صنعتی، صنعت خودرو، تولید فیلم و سریال، و کسب‌وکار.
+- **خروجی‌ها و سازگاری فایل**: خروجی مستقیم **اکسل (`.xlsx`)**، فایل استاندارد گانت‌پروژه (`.gan`)، فایل `.csv`، تقویم `.ics` و چاپ / PDF.
+- **کاملاً آفلاین روی ویندوز**: بدون نیاز به مرورگر گوگل کروم یا اتصال به اینترنت؛ با فونت فارسی داخلی و ذخیره‌سازی خودکار.
+
+---
+
+## ساخت دستی فایل نصبی ویندوز (`.exe`) روی سیستم شخصی
+
+در صورت تمایل به ساخت فایل `.exe` روی کامپیوتر ویندوزی خود:
 
 ```bash
 npm install
-npm run dev
+npm run build:win
 ```
 
-Build for production:
+پس از اتمام، فایل‌های نصبی و پرتابل در پوشه `release/` ساخته می‌شوند:
+- `release/GanttProject-AsanSaz-Setup.exe`
+- `release/GanttProject-AsanSaz-Portable.exe`
 
-```bash
-npm run build
-```
+---
+
+**تولیدکننده:** گروه نرم‌افزاری آسان‌ساز — ایران
+
+</div>
