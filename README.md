@@ -9,7 +9,7 @@
 ## دانلود نسخه نصبی ویندوز (EXE)
 
 <!-- EXE_LINK_START -->
-### ⏳ لینک دانلود مستقیم فایل نصبی (`GanttProject-AsanSaz-Setup.exe`) بلافاصله پس از اتمام ساخت خودکار در تب Actions گیت‌هاب در همین قسمت قرار می‌گیرد.
+### [⬇️ دانلود مستقیم فایل نصبی ویندوز (GanttProject-AsanSaz-Setup.exe)](https://github.com/forog1980-star/gant/releases/latest/download/GanttProject-AsanSaz-Setup.exe)
 <!-- EXE_LINK_END -->
 
 ---
