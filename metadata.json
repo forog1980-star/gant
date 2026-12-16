@@ -1,0 +1,5 @@
+{
+  "name": "GanttProject",
+  "description": "Project scheduling and resource management with interactive Gantt charts, critical path analysis, resource load heatmaps, and PERT diagrams.",
+  "requestFramePermissions": []
+}
