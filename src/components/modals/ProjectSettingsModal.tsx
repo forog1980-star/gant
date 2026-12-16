@@ -20,6 +20,7 @@ import {
   Role,
 } from '../../types/gantt';
 import { JalaliDateInput } from '../common/JalaliDateInput';
+import { UpdateCheckerPanel } from '../common/UpdateCheckerPanel';
 
 interface ProjectSettingsModalProps {
   project: ProjectData;
@@ -33,6 +34,7 @@ interface ProjectSettingsModalProps {
   ) => void;
   onAddCustomColumn: (col: CustomColumnDef) => void;
   onDeleteCustomColumn: (colId: string) => void;
+  onBackupProject?: () => void;
 }
 
 const CUSTOM_TYPE_LABELS: Record<CustomPropertyType, string> = {
@@ -50,9 +52,10 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   onSaveSettings,
   onAddCustomColumn,
   onDeleteCustomColumn,
+  onBackupProject,
 }) => {
   const isSimple = projectMode === 'simple';
-  const [tab, setTab] = useState<'info' | 'calendar' | 'roles' | 'columns'>('info');
+  const [tab, setTab] = useState<'info' | 'calendar' | 'roles' | 'columns' | 'update'>('info');
 
   // Resizable modal dimensions & maximize toggle
   const [isMaximized, setIsMaximized] = useState(false);
@@ -235,6 +238,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
     ? ([
         { id: 'info', label: 'اطلاعات پروژه' },
         { id: 'calendar', label: 'تقویم و تعطیلات' },
+        { id: 'update', label: 'به‌روزرسانی نرم‌افزار' },
       ] as const)
     : ([
         { id: 'info', label: 'اطلاعات پروژه' },
@@ -244,6 +248,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
           id: 'columns',
           label: `ستون‌های سفارشی (${toPersianDigits(project.customColumns.length)})`,
         },
+        { id: 'update', label: 'به‌روزرسانی نرم‌افزار' },
       ] as const);
 
   return (
@@ -784,6 +789,10 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
                   </div>
                 </div>
               </div>
+            )}
+
+            {tab === 'update' && (
+              <UpdateCheckerPanel onBackupProject={onBackupProject} />
             )}
           </div>
 

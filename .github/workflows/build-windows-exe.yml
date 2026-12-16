@@ -30,36 +30,80 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Read package version
+        id: pkg
+        shell: pwsh
+        run: |
+          $pkg = Get-Content -Path "package.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          $version = "$($pkg.version)".Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            Write-Error "Invalid SemVer version in package.json: $version"
+            exit 1
+          }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "tag=v$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          Write-Host "Resolved release version: $version (tag: v$version)"
+
       - name: Build Windows Setup EXE
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          VITE_APP_VERSION: ${{ steps.pkg.outputs.version }}
+          VITE_GITHUB_REPO: ${{ github.repository }}
         run: npm run build:win -- --publish never
 
-      - name: Verify Setup EXE exists
+      - name: Verify Setup EXE and generate SHA-256 checksum
+        id: checksum
         shell: pwsh
         run: |
-          if (!(Test-Path "release/GanttProject-AsanSaz-Setup.exe")) {
+          $exePath = "release/GanttProject-AsanSaz-Setup.exe"
+          if (!(Test-Path $exePath)) {
             Write-Error "Setup EXE was not generated!"
             exit 1
           }
-          Get-Item "release/GanttProject-AsanSaz-Setup.exe"
+          $item = Get-Item $exePath
+          if ($item.Length -le 0) {
+            Write-Error "Setup EXE is empty!"
+            exit 1
+          }
+          $hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaFile = "release/GanttProject-AsanSaz-Setup.exe.sha256"
+          "$hash  GanttProject-AsanSaz-Setup.exe" | Set-Content -Path $shaFile -Encoding ASCII -NoNewline
+          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          Write-Host "Setup EXE size: $($item.Length) bytes | SHA-256: $hash"
 
       - name: Publish Setup EXE to GitHub Releases
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.pkg.outputs.tag }}
+          APP_VERSION: ${{ steps.pkg.outputs.version }}
+          EXE_SHA256: ${{ steps.checksum.outputs.sha256 }}
         run: |
           $ErrorActionPreference = "Continue"
-          gh release view v1.0.0 2>$null
+          $tag = $env:RELEASE_TAG
+          $version = $env:APP_VERSION
+          $sha256 = $env:EXE_SHA256
+          $notes = @(
+            "نسخه $version نرم‌افزار آفلاین گانت‌پروژه — گروه نرم‌افزاری آسان‌ساز",
+            "",
+            "- فایل نصب ویندوز: GanttProject-AsanSaz-Setup.exe",
+            "- حفظ کامل پروژه‌ها و تنظیمات کاربران هنگام ارتقا",
+            "- SHA-256: $sha256"
+          ) -join "`n"
+
+          gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v1.0.0 --draft `
-              --title "GanttProject AsanSaz - Windows Installer" `
-              --notes "فایل نصبی آفلاین ویندوز — گروه نرم‌افزاری آسان‌ساز"
+            gh release create $tag --draft `
+              --title "GanttProject AsanSaz $tag" `
+              --notes $notes
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to create draft release $tag."
+            }
           }
 
           $releaseReady = $false
           for ($attempt = 0; $attempt -lt 10; $attempt++) {
-            gh release view v1.0.0 2>$null
+            gh release view $tag 2>$null
             if ($LASTEXITCODE -eq 0) {
               $releaseReady = $true
               break
@@ -67,17 +111,17 @@ jobs:
             Start-Sleep -Seconds 2
           }
           if (-not $releaseReady) {
-            throw "Release v1.0.0 did not become available."
+            throw "Release $tag did not become available."
           }
 
-          gh release upload v1.0.0 "release/GanttProject-AsanSaz-Setup.exe" --clobber
+          gh release upload $tag "release/GanttProject-AsanSaz-Setup.exe" "release/GanttProject-AsanSaz-Setup.exe.sha256" --clobber
           if ($LASTEXITCODE -ne 0) {
-            throw "Failed to upload the Windows installer."
+            throw "Failed to upload the Windows installer or SHA-256 checksum."
           }
 
-          gh release edit v1.0.0 --draft=false --latest
+          gh release edit $tag --draft=false --prerelease=false --latest --title "GanttProject AsanSaz $tag" --notes $notes
           if ($LASTEXITCODE -ne 0) {
-            throw "Failed to publish release v1.0.0."
+            throw "Failed to publish release $tag."
           }
 
       - name: Update direct EXE download link in README.md

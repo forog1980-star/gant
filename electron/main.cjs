@@ -1,5 +1,6 @@
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
 const path = require('path');
+const { registerUpdaterIpc } = require('./updaterIpc.cjs');
 
 const isDev = process.env.ELECTRON_DEV === '1';
 
@@ -85,6 +86,7 @@ function buildApplicationMenu() {
 }
 
 app.whenReady().then(() => {
+  registerUpdaterIpc({ app, ipcMain, shell });
   buildApplicationMenu();
   createMainWindow();
 

@@ -11,6 +11,7 @@ import { ProjectSettingsModal } from './components/modals/ProjectSettingsModal';
 import { BaselineModal } from './components/modals/BaselineModal';
 import { AsanSazModal } from './components/modals/AsanSazModal';
 import { UpdatePromptModal } from './components/modals/UpdatePromptModal';
+import { exportToGanXml, triggerFileDownload } from './engine/io';
 import {
   checkForAppUpdates,
   getAutoUpdateEnabled,
@@ -67,6 +68,14 @@ export function App() {
   const notify = useCallback((message: string, kind: 'info' | 'error' = 'info') => {
     setToast({ message, kind });
   }, []);
+
+  const handleBackupProjectGan = useCallback(() => {
+    const safeName = (project.name || 'project').replace(/[\\/:*?"<>|]/g, '_').trim() || 'project';
+    const stamp = new Date().toISOString().slice(0, 10);
+    const xml = exportToGanXml(project);
+    triggerFileDownload(`${safeName}-backup-${stamp}.gan`, xml, 'application/xml;charset=utf-8');
+    notify('فایل پشتیبان پروژه (.gan) با موفقیت ذخیره شد.', 'info');
+  }, [notify, project]);
 
   useEffect(() => {
     if (!toast) return;
@@ -285,6 +294,7 @@ export function App() {
           onSaveSettings={store.updateProjectSettings}
           onAddCustomColumn={store.addCustomColumn}
           onDeleteCustomColumn={store.deleteCustomColumn}
+          onBackupProject={handleBackupProjectGan}
         />
       )}
 
@@ -300,12 +310,18 @@ export function App() {
         />
       )}
 
-      {asanSazOpen && <AsanSazModal onClose={() => setAsanSazOpen(false)} />}
+      {asanSazOpen && (
+        <AsanSazModal
+          onClose={() => setAsanSazOpen(false)}
+          onBackupProject={handleBackupProjectGan}
+        />
+      )}
 
       {availableUpdate && (
         <UpdatePromptModal
           updateInfo={availableUpdate}
           onClose={() => setAvailableUpdate(null)}
+          onBackupProject={handleBackupProjectGan}
         />
       )}
 
